@@ -59,14 +59,25 @@ public final class QuarkusProcessServer implements KeycloakServer {
             String keycloakVersion = runtime.version();
             int serverJava = requiredJava(keycloakVersion);
             verifyServerJava(javaHome, serverJava, keycloakVersion);
-            int httpPort = reservePort();
-            int httpsPort = tlsEnabled ? reservePort() : httpPort;
+            // The official Keycloak test framework builds callback URLs with its standard ports
+            // (8080/8443). Keep Keycloak 19 on those ports so browser based broker and SAML
+            // flows return to the server the framework started.
+            boolean legacyPorts = keycloakVersion.startsWith("19.");
+            int httpPort = legacyPorts ? 8080 : reservePort();
+            int httpsPort = tlsEnabled ? (legacyPorts ? 8443 : reservePort()) : httpPort;
             int port = tlsEnabled ? httpsPort : httpPort;
             if (builder == null) throw new IllegalArgumentException("A KeycloakServerConfigBuilder is required");
             setDefaultOption(builder, "db", "dev-mem");
             setDefaultOption(builder, "hostname-strict", "false");
             setDefaultOption(builder, "http-enabled", "true");
             int quarkusMajor = Integer.parseInt(keycloakVersion.split("[.]", 2)[0]);
+            if (quarkusMajor == 19) {
+                if (hasOption(builder, "proxy") || hasOption(builder, "proxy-headers")) {
+                    setDefaultOption(builder, "hostname-strict-https", "false");
+                } else {
+                    setDefaultOption(builder, "hostname-url", (tlsEnabled ? "https://localhost:8443" : "http://localhost:8080"));
+                }
+            }
             if (quarkusMajor >= 26) {
                 setDefaultOption(builder, "spi-timer--provider", "snapshot-barrier");
             }
@@ -157,6 +168,14 @@ public final class QuarkusProcessServer implements KeycloakServer {
         optionsField.setAccessible(true);
         Map<String, String> options = (Map<String, String>) optionsField.get(builder);
         if (!options.containsKey(key)) builder.option(key, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean hasOption(KeycloakServerConfigBuilder builder, String key) throws Exception {
+        Field optionsField = KeycloakServerConfigBuilder.class.getDeclaredField("options");
+        optionsField.setAccessible(true);
+        Map<String, String> options = (Map<String, String>) optionsField.get(builder);
+        return options.containsKey(key);
     }
 
     @SuppressWarnings("unchecked")
@@ -306,7 +325,7 @@ public final class QuarkusProcessServer implements KeycloakServer {
         int major = Integer.parseInt(keycloakVersion.split("[.]", 2)[0]);
         if (major >= 26) return 25;
         if (major >= 25) return 21;
-        if (major >= 20) return 17;
+        if (major >= 19) return 17;
         throw new IllegalArgumentException("Quarkus bootstrap does not support Keycloak " + keycloakVersion
                 + "; Keycloak 15 is not a Quarkus distribution");
     }

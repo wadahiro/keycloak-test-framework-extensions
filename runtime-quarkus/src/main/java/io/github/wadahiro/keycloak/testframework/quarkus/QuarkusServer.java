@@ -25,6 +25,8 @@ import io.quarkus.bootstrap.resolver.BootstrapAppModelResolver;
 import io.quarkus.bootstrap.resolver.maven.MavenArtifactResolver;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
 import io.quarkus.bootstrap.workspace.WorkspaceModuleId;
+import io.quarkus.bootstrap.workspace.ArtifactSources;
+import io.quarkus.bootstrap.workspace.SourceDir;
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.maven.dependency.DependencyBuilder;
 import io.quarkus.runtime.configuration.QuarkusConfigFactory;
@@ -149,16 +151,26 @@ public class QuarkusServer {
     private static ApplicationModel resolveApplicationModel() throws Exception {
         String version = System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.2");
         Path moduleDir = Files.createTempDirectory("kc-quarkus-test-runtime-");
-        Dependency server = DependencyBuilder.newInstance()
+        Path classesDir = Files.createDirectories(moduleDir.resolve("target/classes"));
+        Path resourcesDir = Files.createDirectories(moduleDir.resolve("target/resources"));
+        DependencyBuilder serverBuilder = DependencyBuilder.newInstance()
                 .setGroupId("org.keycloak")
                 .setArtifactId("keycloak-quarkus-server")
-                .setVersion(version)
-                .addExclusion("org.jboss.logmanager", "log4j-jboss-logmanager")
-                .build();
+                .setVersion(version);
+        try {
+            serverBuilder.getClass().getMethod("addExclusion", String.class, String.class)
+                    .invoke(serverBuilder, "org.jboss.logmanager", "log4j-jboss-logmanager");
+        } catch (NoSuchMethodException oldQuarkusBootstrap) {
+            // Quarkus 2.7 (used by Keycloak 19) does not expose dependency exclusions here.
+        }
+        Dependency server = serverBuilder.build();
         WorkspaceModule.Mutable module = WorkspaceModule.builder()
                 .setModuleId(WorkspaceModuleId.of("io.github.wadahiro.keycloak.testframework", "keycloak-quarkus-test-runtime", version))
                 .setModuleDir(moduleDir)
                 .setBuildDir(moduleDir)
+                .addArtifactSources(ArtifactSources.main(
+                        SourceDir.of(moduleDir.resolve("src/main/java"), classesDir),
+                        SourceDir.of(moduleDir.resolve("src/main/resources"), resourcesDir)))
                 .addDependencyConstraint(Dependency.pomImport("org.keycloak", "keycloak-quarkus-parent", version))
                 .addDependency(server)
                 .addDependency(DependencyBuilder.newInstance().setGroupId("com.oracle.database.jdbc").setArtifactId("ojdbc17").setVersion("23.26.2.0.0").build())

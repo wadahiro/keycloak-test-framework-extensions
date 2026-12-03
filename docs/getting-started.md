@@ -10,11 +10,11 @@ The extensions BOM also imports the Keycloak Test Framework BOM, so the extensio
 | Keycloak | Server JDK | Extension artifact | Runtime artifact |
 | --- | --- | --- | --- |
 | 15.0.2 | 11 | `keycloak-test-framework-undertow` | `keycloak-test-runtime-undertow15` |
-| 20.0.5, 21.1.2, 22.0.5, 23.0.7, 24.0.5 | 17 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus<major>` |
+| 19.0.2, 20.0.5, 21.1.2, 22.0.5, 23.0.7, 24.0.5 | 17 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus<major>` |
 | 25.0.6 | 21 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus25` |
 | 26.8.2 | 25 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus26` |
 
-The Undertow adapter targets Keycloak 15.0.2; the Quarkus adapter targets Keycloak 20–26. The Maven integration-test runner and Keycloak Test Framework use JDK 25. The server starts in a child JVM selected by the adapter's Java-home setting, so it can use the JDK supported by its Keycloak release.
+The Undertow adapter targets Keycloak 15.0.2; the Quarkus adapter targets Keycloak 19–26. The Maven integration-test runner and Keycloak Test Framework use JDK 25. The server starts in a child JVM selected by the adapter's Java-home setting, so it can use the JDK supported by its Keycloak release.
 
 ## Configure Maven
 

@@ -7,7 +7,7 @@
         <version>0.6.1-SNAPSHOT</version>
     </parent>
     <artifactId>quarkus-spi-fixture-legacy</artifactId>
-    <name>Quarkus SPI Integration Test Fixture for Keycloak 20 and 21</name>
+    <name>Quarkus SPI Integration Test Fixture for Keycloak 19 to 21</name>
     <properties>
         <maven.compiler.release>11</maven.compiler.release>
     </properties>

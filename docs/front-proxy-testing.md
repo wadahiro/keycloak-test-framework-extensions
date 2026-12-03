@@ -35,7 +35,7 @@ public final class ProxiedServerConfig implements KeycloakServerConfig {
 | Runtime | What the option does |
 | --- | --- |
 | Keycloak 24–26 (Quarkus) | Passed through as `--proxy-headers=xforwarded` |
-| Keycloak 20–23 (Quarkus) | Translated to `--proxy=edge`, since these releases have no `proxy-headers`; an explicit `proxy` option takes precedence |
+| Keycloak 19–23 (Quarkus) | Translated to `--proxy=edge`, since these releases have no `proxy-headers`; an explicit `proxy` option takes precedence |
 | Keycloak 15.0.2 (Undertow) | Enables Undertow's proxy address forwarding, the equivalent of WildFly's `proxy-address-forwarding="true"`; only `xforwarded` is accepted |
 
 The server is shared by every test class with the same server configuration, so the option belongs to that configuration rather than to the proxy.

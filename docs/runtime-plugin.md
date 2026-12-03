@@ -3,7 +3,7 @@
 The extension JAR and version-specific runtime JAR contain no Keycloak server libraries.
 Keycloak dependencies are resolved by `keycloak-test-runtime-maven-plugin` in Maven's isolated plugin class realm.
 The plugin writes their absolute paths to `target/test-classes/META-INF/keycloak-test-runtime.properties`.
-The Quarkus extension reads that descriptor and uses the official Quarkus bootstrap APIs to start Keycloak 20–26 in a separate JVM.
+The Quarkus extension reads that descriptor and uses the official Quarkus bootstrap APIs to start Keycloak 19–26 in a separate JVM.
 The Undertow adapter uses the same prepared classpath to start Keycloak 15.0.2 through its version-specific bootstrap.
 
 After importing the extensions BOM and defining `keycloak-test-framework-extensions.version` as shown in [Getting started](getting-started.md), add the runtime Maven plugin to the build.
@@ -33,7 +33,7 @@ The plugin and its runtime artifact are not managed as project dependencies by t
 </plugin>
 ```
 
-Use `keycloak-test-runtime-quarkus<major>` with the Quarkus extension for Keycloak 20–26.
+Use `keycloak-test-runtime-quarkus<major>` with the Quarkus extension for Keycloak 19–26.
 Do not add the runtime artifact to the project dependencies.
 Its normal Maven dependencies are available to the plugin goal but stay outside the IDE and test-runner classpaths.
 

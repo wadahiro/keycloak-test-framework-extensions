@@ -2,7 +2,7 @@
 
 Run integration tests against supported Keycloak releases, including older versions used by existing deployments, with the [Keycloak Test Framework](https://github.com/keycloak/keycloak/tree/main/test-framework). This lets teams verify realm configuration, browser login flows, and custom providers against the Keycloak version they actually operate.
 
-The selected server runtime is resolved from Maven and starts in a child JVM; no Keycloak ZIP installation or container is needed. The extensions support Keycloak 15.0.2 through the Undertow adapter and selected releases from 20 through 26 through the Quarkus adapter. See [supported versions and JDKs](docs/getting-started.md#supported-versions).
+The selected server runtime is resolved from Maven and starts in a child JVM; no Keycloak ZIP installation or container is needed. The extensions support Keycloak 15.0.2 through the Undertow adapter and selected releases from 19 through 26 through the Quarkus adapter. See [supported versions and JDKs](docs/getting-started.md#supported-versions).
 
 ## Getting started
 

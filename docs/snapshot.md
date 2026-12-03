@@ -1,7 +1,7 @@
 # Snapshot reset
 
 `keycloak-test-framework-snapshot` provides the class-level `@ResetKeycloakState` annotation for automatic reset and the optional `@InjectSnapshot Snapshot` handle for explicit reset operations.
-Use `keycloak-test-framework-undertow` for Keycloak 15.0.2 or `keycloak-test-framework-quarkus` for Keycloak 20–26; each adapter supplies the same API over its supported startup path.
+Use `keycloak-test-framework-undertow` for Keycloak 15.0.2 or `keycloak-test-framework-quarkus` for Keycloak 19–26; each adapter supplies the same API over its supported startup path.
 The current database implementation uses H2, but test code and `SnapshotParticipant` implementations do not depend on that database choice.
 Each supported Keycloak version has a small runtime artifact. The extension and runtime JARs do not bundle Keycloak server libraries; the runtime Maven plugin resolves those libraries outside the JUnit classpath.
 
@@ -38,7 +38,7 @@ The example above selects the Quarkus adapter. For Keycloak 15.0.2, use the Unde
 `[0,)` selects the latest published release; use `mvn -U` to refresh repository metadata, or set a fixed version for repeatable builds.
 Each adapter selects its `server` and `keycloak` suppliers by default; set those properties only to override that choice.
 
-Set the selected server JDK: Java 11 for 15.0.2, Java 17 for 20–24, Java 21 for 25, or Java 25 for 26.
+Set the selected server JDK: Java 11 for 15.0.2, Java 17 for 19–24, Java 21 for 25, or Java 25 for 26.
 Configure the matching runtime adapter as a dependency of `keycloak-test-runtime-maven-plugin`; see [runtime setup](runtime-plugin.md). Use one runtime per integration-test module; its artifact selects the Keycloak version.
 `kc.test.server.extension.quarkus.work` or `kc.test.server.extension.undertow.work` optionally selects the directory retaining child process logs and run files. Maven keeps the resolved server libraries in the local repository.
 Admin credentials default to `admin` for both adapters.

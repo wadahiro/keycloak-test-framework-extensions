@@ -6,7 +6,7 @@ flowchart TB
     m --> u[Existing unit tests on their configured JDK]
     m --> t[Selected adapter and Test Framework]
     t -->|Isolated child JVM| w[Keycloak 15.0.2 through Undertow bootstrap]
-    t -->|Maven-resolved runtime classpath in child JVM| q[Keycloak 20–26 through official Quarkus bootstrap]
+    t -->|Maven-resolved runtime classpath in child JVM| q[Keycloak 19–26 through official Quarkus bootstrap]
     t -->|Admin REST and OIDC| w
     t -->|Admin REST and OIDC| q
 ```
@@ -17,7 +17,7 @@ The runtime Maven plugin resolves server dependencies and writes their paths to 
 The Quarkus extension starts Keycloak from Maven-resolved artifacts in a child JVM without downloading or installing a distribution ZIP.
 The Undertow adapter provides a separate Keycloak 15.0.2 startup path for that older server generation.
 
-Keycloak 20–26 use the official Quarkus bootstrap, with JDK 17 for 20–24, JDK 21 for 25, and JDK 25 for 26.
+Keycloak 19–26 use the official Quarkus bootstrap, with JDK 17 for 19–24, JDK 21 for 25, and JDK 25 for 26.
 
 Configure exactly one runtime artifact as a dependency of `keycloak-test-runtime-maven-plugin`, not as a project test dependency.
 Bind the plugin goal to `process-test-classes` so Maven and Failsafe runs prepare the child JVM classpath.

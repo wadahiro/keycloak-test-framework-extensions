@@ -12,6 +12,7 @@ Set `KEYCLOAK_JAVA_HOME` in the IDE run configuration to the JDK for the selecte
 
 | Keycloak | `KEYCLOAK_JAVA_HOME` |
 | --- | --- |
+| 19.0.2 | JDK 17 |
 | 20.0.5–24.0.5 | JDK 17 |
 | 25.0.6 | JDK 21 |
 | 26.8.2 | JDK 25 |

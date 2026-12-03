@@ -71,7 +71,7 @@ When the provider file comes from a sibling module of the same reactor, declare 
 
 Each runtime accepts these inputs:
 
-| Input | Undertow 15 (Keycloak 15, WildFly-based) | Quarkus (Keycloak 20–26) |
+| Input | Undertow 15 (Keycloak 15, WildFly-based) | Quarkus (Keycloak 19–26) |
 |---|---|---|
 | Provider JAR file | One deployment, like `dependency(...)` | Copied into the server's `providers/` directory |
 | Directory (exploded JAR, such as `target/classes`) | One deployment | Packaged as a JAR into `providers/` |

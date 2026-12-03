@@ -34,7 +34,7 @@ jobs:
         if: steps.setup-java.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          for profile in undertow15 keycloak20 keycloak21 keycloak22 keycloak23 keycloak24 keycloak25 keycloak26; do
+          for profile in undertow15 keycloak19 keycloak20 keycloak21 keycloak22 keycloak23 keycloak24 keycloak25 keycloak26; do
             echo "Priming Maven cache for $profile"
             mvn -B -P"$profile" dependency:go-offline dependency:resolve-plugins
           done
@@ -56,6 +56,9 @@ jobs:
           - keycloak: '15.0.2'
             server_java: '11'
             profile: 'undertow15'
+          - keycloak: '19.0.2'
+            server_java: '17'
+            profile: 'keycloak19'
           - keycloak: '20.0.5'
             server_java: '17'
             profile: 'keycloak20'

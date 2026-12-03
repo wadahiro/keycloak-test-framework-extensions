@@ -1,3 +1,9 @@
+## [0.7.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.6.0...v0.7.0) (2026-12-03)
+
+### Features
+
+* **runtime:** support Keycloak 19.0.2 ([e70d29a](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/e70d29affc1eac710d2d53309d37dcdfe0bf50c4))
+
 ## [0.6.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.5.2...v0.6.0) (2026-11-28)
 
 ### Features

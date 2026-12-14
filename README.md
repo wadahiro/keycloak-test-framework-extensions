@@ -7,6 +7,7 @@ Extensions for the [Keycloak Test Framework](https://github.com/keycloak/keycloa
 - mail flows such as password reset, LDAP federation, and a front proxy
 - small conveniences, such as `ProviderFiles` for deploying build output (globs, theme directories, EARs) without extra Maven wiring
 - visual regression tests for themes, and database or state snapshots
+- diagnostics for failed tests: the server log, the mail and the realm state of the failing test, in a directory any CI can keep
 
 ## Testing older Keycloak versions (optional feature)
 
@@ -28,6 +29,6 @@ Add the GitHub-hosted Maven repository to your integration-test module. Releases
 
 Then follow the [Getting Started guide](docs/getting-started.md). The extensions work on the Framework's embedded server as they are; the older-version adapters are a separate, optional feature.
 
-Further guides cover [OIDC and SAML browser login](docs/client-login-examples.md), [identity brokering](docs/broker-testing-design.md), [custom SPI testing](docs/custom-spi-testing.md), [LDAP federation](docs/ldap-testing.md), [mail flows such as password reset](docs/mail-testing.md), [browser tests with Playwright](docs/playwright-testing.md), [visual regression tests for themes](docs/visual-testing.md), [reverse-proxy headers and client addresses](docs/front-proxy-testing.md), [state reset](docs/snapshot.md), [admin client on older Keycloak versions](docs/admin-client-compat.md), and [IDE test execution](docs/ide-testing.md).
+Further guides cover [OIDC and SAML browser login](docs/client-login-examples.md), [identity brokering](docs/broker-testing-design.md), [custom SPI testing](docs/custom-spi-testing.md), [LDAP federation](docs/ldap-testing.md), [mail flows such as password reset](docs/mail-testing.md), [browser tests with Playwright](docs/playwright-testing.md), [visual regression tests for themes](docs/visual-testing.md), [reverse-proxy headers and client addresses](docs/front-proxy-testing.md), [state reset](docs/snapshot.md), [diagnosing failed tests](docs/diagnostics.md), [admin client on older Keycloak versions](docs/admin-client-compat.md), and [IDE test execution](docs/ide-testing.md).
 
 Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).

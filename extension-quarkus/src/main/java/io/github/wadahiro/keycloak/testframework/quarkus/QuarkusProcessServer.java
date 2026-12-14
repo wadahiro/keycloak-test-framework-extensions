@@ -226,6 +226,7 @@ public final class QuarkusProcessServer implements KeycloakServer {
 
     private void readOutput(CompletableFuture<Void> ready, int port) {
         Path log = runDirectory.resolve("server.log");
+        System.setProperty("kctf.server.log.file", log.toAbsolutePath().toString()); // read by the diagnostics extension
         try (var reader = process.inputReader(StandardCharsets.UTF_8);
                 var writer = Files.newBufferedWriter(log, StandardCharsets.UTF_8)) {
             for (String line; (line = reader.readLine()) != null;) {

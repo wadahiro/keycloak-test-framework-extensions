@@ -15,6 +15,7 @@
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-proxy</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-oauth</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-mail</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-diagnostics</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-playwright</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-visual</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-admin-client</artifactId><scope>test</scope></dependency>

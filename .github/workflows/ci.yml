@@ -143,6 +143,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pom.xml') }}
       - name: Verify the extensions without a runtime adapter
         run: mvn -B -Pframework-embedded -pl framework-integration-tests -am verify
+      - name: Keep the diagnostics of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kctf-diagnostics
+          path: |
+            **/target/kctf-diagnostics/
+            **/target/playwright/
+          if-no-files-found: ignore
 
   visual:
     name: Visual baselines

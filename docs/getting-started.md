@@ -103,6 +103,8 @@ For flows that send mail, such as password reset, add the mail helper. It builds
 
 See [testing mail flows](mail-testing.md).
 
+To keep the server log, the mail and the realm state of a failed test as a CI artifact, add `keycloak-test-framework-diagnostics`. See [diagnosing failed tests](diagnostics.md).
+
 For browser tests driven by Playwright instead of Selenium, add `keycloak-test-framework-playwright`. See [browser tests with Playwright](playwright-testing.md). To compare theme screenshots with baselines, add `keycloak-test-framework-visual`; see [visual regression tests](visual-testing.md).
 
 The extensions BOM also manages Keycloak Test Framework modules. For OIDC browser-flow tests, add its OAuth module:

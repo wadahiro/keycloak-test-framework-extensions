@@ -197,6 +197,7 @@ public final class UndertowProcessServer implements KeycloakServer {
     private static final java.util.regex.Pattern SPI_OPTION = java.util.regex.Pattern.compile("spi-([^.]+?)--([^.]+?)--([^.]+)");
 
     private void readOutput() {
+        System.setProperty("kctf.server.log.file", run.resolve("server.log").toAbsolutePath().toString()); // read by the diagnostics extension
         try (BufferedReader lines = process.inputReader(StandardCharsets.UTF_8);
                 BufferedWriter log = Files.newBufferedWriter(run.resolve("server.log"))) {
             for (String line; (line = lines.readLine()) != null;) {

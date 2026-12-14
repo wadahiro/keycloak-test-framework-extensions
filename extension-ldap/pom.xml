@@ -20,6 +20,13 @@
     </dependencyManagement>
     <dependencies>
         <dependency>
+            <!-- Optional: when the diagnostics module is on the class path, a failed test's bundle includes an LDIF dump. -->
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-diagnostics</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <groupId>org.keycloak.testframework</groupId>
             <artifactId>keycloak-test-framework-core</artifactId>
             <scope>compile</scope>

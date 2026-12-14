@@ -18,6 +18,7 @@
         <module>snapshot-control</module>
         <module>snapshot-timer</module>
         <module>extension-snapshot</module>
+        <module>extension-diagnostics</module>
         <module>extension-admin-compat</module>
         <module>extension-provider-files</module>
         <module>extension-quarkus</module>

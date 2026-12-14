@@ -39,7 +39,7 @@ public final class SnapshotSetupExtension implements BeforeEachCallback {
         }
         if (snapshot == null) {
             if (isKeycloakIntegrationTest(testClass)) {
-                throw new IllegalStateException("Snapshot was not activated; add @ResetKeycloakState or an @InjectSnapshot field and the matching runtime adapter extension");
+                throw new IllegalStateException("Snapshot was not activated; add @ResetKeycloakState or an @InjectSnapshot field; snapshots need the Framework's embedded server (kc.test.server=embedded) or a runtime adapter");
             }
             return;
         }

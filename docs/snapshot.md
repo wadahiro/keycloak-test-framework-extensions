@@ -1,7 +1,8 @@
 # Snapshot reset
 
 `keycloak-test-framework-snapshot` provides the class-level `@ResetKeycloakState` annotation for automatic reset and the optional `@InjectSnapshot Snapshot` handle for explicit reset operations.
-Use `keycloak-test-framework-undertow` for Keycloak 15.0.2 or `keycloak-test-framework-quarkus` for Keycloak 19–26; each adapter supplies the same API over its supported startup path.
+On the Framework's own embedded server (`kc.test.server=embedded`, Keycloak running in the test JVM) the snapshot works with no adapter: add `keycloak-test-framework-snapshot` only. It restores the H2 database and clears the Keycloak caches while the server is idle, which is the case between tests; unlike the adapters it does not pause HTTP requests or scheduled tasks during a restore. The distribution and remote servers are not supported.
+For older Keycloak, use `keycloak-test-framework-undertow` for 15.0.2 or `keycloak-test-framework-quarkus` for 19–26; each adapter supplies the same API over its supported startup path.
 The current database implementation uses H2, but test code and `SnapshotParticipant` implementations do not depend on that database choice.
 Each supported Keycloak version has a small runtime artifact. The extension and runtime JARs do not bundle Keycloak server libraries; the runtime Maven plugin resolves those libraries outside the JUnit classpath.
 

@@ -4,11 +4,11 @@
 
 The extensions do not depend on a server adapter. Pick one of two setups.
 
-**Current Keycloak (the version your Keycloak Test Framework release targets, 26.8.x at this release).** Use the Framework's own embedded server: it runs inside the test JVM, so no adapter, no runtime Maven plugin and no `KEYCLOAK_JAVA_HOME` are needed. Add the Framework and whichever extensions you want (`keycloak-test-framework-playwright`, `-mail`, `-saml`, `-broker`, `-auth-oidc`, `-ldap`, `-proxy`, `-visual`, ...) and run your tests. The `framework-integration-tests` module of this repository does exactly this; its tests cover Playwright and OIDC login, TOTP, SSO and logout, WebAuthn passkeys (including passkey-only sign-in), accessibility, SAML and OIDC brokering, and mail flows.
+**Current Keycloak (the version your Keycloak Test Framework release targets, 26.8.x at this release).** Use the Framework's own embedded server: it runs inside the test JVM (`kc.test.server=embedded`; without that setting the Framework starts its distribution server in a child process), so no adapter, no runtime Maven plugin and no `KEYCLOAK_JAVA_HOME` are needed. Add the Framework and whichever extensions you want (`keycloak-test-framework-playwright`, `-mail`, `-saml`, `-broker`, `-auth-oidc`, `-ldap`, `-proxy`, `-visual`, ...) and run your tests. The `framework-integration-tests` module of this repository does exactly this; its tests cover Playwright and OIDC login, TOTP, SSO and logout, WebAuthn passkeys (including passkey-only sign-in), accessibility, SAML and OIDC brokering, and mail flows.
 
 **Older Keycloak (15.0.2 and 19–25).** Add exactly one adapter (below). It starts Keycloak in a child JVM from Maven-resolved libraries. It is opt-in: without it, nothing in this project targets an older server. It also brings `keycloak-test-framework-admin-compat`, which lets the Framework's admin client talk to those older servers ([details](admin-client-compat.md)).
 
-Two features need an adapter even on current Keycloak, because they are built on the child-process server: `@ResetKeycloakState` / `@InjectSnapshot` (database snapshots) and `ProviderFiles` (deploying provider JARs and theme files into the server). With the embedded server, use the Framework's own provider deployment instead; a test that asks for a snapshot without an adapter fails with a message saying so.
+Snapshots (`@ResetKeycloakState`, `@InjectSnapshot`) work on the embedded server too ([details](snapshot.md)). One feature still needs an adapter: `ProviderFiles` (deploying provider JAR and theme files from disk). On the embedded server, use the Framework's own `dependency(groupId, artifactId)` for providers.
 
 The rest of this guide describes the adapter setup.
 

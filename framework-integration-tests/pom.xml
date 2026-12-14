@@ -17,6 +17,8 @@
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-proxy</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-mail</artifactId><version>${project.version}</version><scope>test</scope></dependency>
     <dependency><groupId>com.deque.html.axe-core</groupId><artifactId>playwright</artifactId><version>${axe.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-ldap</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot</artifactId><version>${project.version}</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions><configuration><runOrder>alphabetical</runOrder><systemPropertyVariables><kc.test.browser>chrome-headless</kc.test.browser><expected.server.version>${framework.version}</expected.server.version></systemPropertyVariables></configuration></plugin>

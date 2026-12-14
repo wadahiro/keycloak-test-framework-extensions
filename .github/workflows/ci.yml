@@ -34,6 +34,8 @@ jobs:
         if: steps.setup-java.outputs.cache-hit != 'true'
         shell: bash
         run: |
+          # The Java 11 modules name these JDKs for their compiler; for priming, any JDK that compiles them will do.
+          export JAVA11_HOME="$JAVA_HOME" KEYCLOAK_JAVA_HOME="$JAVA_HOME"
           for profile in undertow15 keycloak19 keycloak20 keycloak21 keycloak22 keycloak23 keycloak24 keycloak25 keycloak26; do
             echo "Priming Maven cache for $profile"
             mvn -B -P"$profile" dependency:go-offline dependency:resolve-plugins

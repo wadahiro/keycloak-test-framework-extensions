@@ -37,7 +37,15 @@ jobs:
           for profile in undertow15 keycloak19 keycloak20 keycloak21 keycloak22 keycloak23 keycloak24 keycloak25 keycloak26; do
             echo "Priming Maven cache for $profile"
             mvn -B -P"$profile" dependency:go-offline dependency:resolve-plugins
+            # go-offline does not download the jars of provided-scope dependencies (the snapshot-timer module compiles
+            # against Keycloak that way), so every job then fetched them from Maven Central at once and was rate limited
+            # (HTTP 429). Compiling resolves what the build resolves.
+            # The undertow15 integration tests need the EAR fixture, which only a package build produces, so that module
+            # cannot compile here: keep going past it (-fae) and do not let it fail the priming.
+            mvn -B -fae -P"$profile" test-compile || echo "test-compile for $profile stopped early; the dependencies resolved so far are cached"
           done
+          echo "Priming the default profile, which runs the extensions on the Framework's embedded server"
+          mvn -B test-compile
           echo "Priming the dynamically selected JUnit Platform provider"
           mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get \
             -Dartifact=org.apache.maven.surefire:surefire-junit-platform:3.5.4

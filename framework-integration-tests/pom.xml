@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.7.1-SNAPSHOT</version></parent>
+  <artifactId>framework-integration-tests</artifactId>
+  <description>The extensions on their own, with the Keycloak Test Framework's embedded server in the test JVM and no runtime adapter.</description>
+  <properties><maven.deploy.skip>true</maven.deploy.skip></properties>
+  <dependencyManagement><dependencies><dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-bom</artifactId><version>${framework.version}</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
+  <dependencies>
+    <dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-core</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-oauth</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-auth-oidc</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-playwright</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-admin-client</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-saml</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-broker</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-proxy</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-mail</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>com.deque.html.axe-core</groupId><artifactId>playwright</artifactId><version>${axe.version}</version><scope>test</scope></dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions><configuration><runOrder>alphabetical</runOrder><systemPropertyVariables><kc.test.browser>chrome-headless</kc.test.browser><expected.server.version>${framework.version}</expected.server.version></systemPropertyVariables></configuration></plugin>
+  </plugins></build>
+</project>

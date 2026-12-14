@@ -1,5 +1,17 @@
 # Getting started
 
+## Choose how Keycloak runs
+
+The extensions do not depend on a server adapter. Pick one of two setups.
+
+**Current Keycloak (the version your Keycloak Test Framework release targets, 26.8.x at this release).** Use the Framework's own embedded server: it runs inside the test JVM, so no adapter, no runtime Maven plugin and no `KEYCLOAK_JAVA_HOME` are needed. Add the Framework and whichever extensions you want (`keycloak-test-framework-playwright`, `-mail`, `-saml`, `-broker`, `-auth-oidc`, `-ldap`, `-proxy`, `-visual`, ...) and run your tests. The `framework-integration-tests` module of this repository does exactly this; its tests cover Playwright and OIDC login, TOTP, SSO and logout, WebAuthn passkeys (including passkey-only sign-in), accessibility, SAML and OIDC brokering, and mail flows.
+
+**Older Keycloak (15.0.2 and 19–25).** Add exactly one adapter (below). It starts Keycloak in a child JVM from Maven-resolved libraries. It is opt-in: without it, nothing in this project targets an older server. It also brings `keycloak-test-framework-admin-compat`, which lets the Framework's admin client talk to those older servers ([details](admin-client-compat.md)).
+
+Two features need an adapter even on current Keycloak, because they are built on the child-process server: `@ResetKeycloakState` / `@InjectSnapshot` (database snapshots) and `ProviderFiles` (deploying provider JARs and theme files into the server). With the embedded server, use the Framework's own provider deployment instead; a test that asks for a snapshot without an adapter fails with a message saying so.
+
+The rest of this guide describes the adapter setup.
+
 Choose a supported Keycloak release to match the deployment you want to validate, then use its matching runtime artifact. The server starts in a child JVM from Maven-resolved libraries, so there is no ZIP installation or container to manage.
 Keep integration tests in a separate Maven module so their dependencies do not conflict with application code or existing unit tests.
 This example targets Keycloak 24.0.5 while using the latest release of this extensions project.

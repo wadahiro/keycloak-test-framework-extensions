@@ -1,0 +1,97 @@
+name: Visual
+
+# Runs the visual checks inside the pinned Playwright image, the one reference environment for baselines.
+# Called by ci.yml in compare mode, and by visual-baselines.yml to record baselines.
+
+on:
+  workflow_call:
+    inputs:
+      update:
+        description: 'kctf.visual.update: false, missing or true'
+        type: string
+        default: 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    name: Keycloak ${{ matrix.keycloak }}
+    runs-on: ubuntu-24.04
+    # The image tag must equal playwright.version in pom.xml (checked below). Pin the digest as well, so the fonts
+    # and the browser build cannot change under the baselines. Update both together.
+    container:
+      image: mcr.microsoft.com/playwright/java:v1.65.2-noble@sha256:76737c621926941ffb85276502526cecb202d31679ffc6bdadc9525f97f466c8
+      options: --init --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - keycloak: '15.0.2'
+            server_java: '11'
+            profile: undertow15
+            module: undertow-integration-tests
+            runtime: keycloak-15
+          - keycloak: '26.8.2'
+            server_java: '25'
+            profile: keycloak26
+            module: quarkus-integration-tests
+            runtime: keycloak-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that the image matches playwright.version
+        shell: bash
+        run: |
+          pom=$(sed -n 's:.*<playwright.version>\(.*\)</playwright.version>.*:\1:p' pom.xml)
+          image=$(grep -o 'playwright/java:v[0-9.]*' .github/workflows/visual.yml | head -1 | sed 's#playwright/java:v##')
+          echo "pom=$pom image=$image"
+          test "$pom" = "$image"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Preserve the legacy compiler and unit-test JDK
+        run: echo "JAVA11_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.server_java }}
+      - name: Preserve the selected server JDK
+        run: echo "KEYCLOAK_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/maven-cache-key
+      - name: Record the fonts of the environment
+        run: |
+          fc-match "sans:lang=ja"
+          fc-list | sort | sha256sum
+      - name: Run the visual checks
+        shell: bash
+        run: >
+          mvn -B verify -P${{ matrix.profile }} -pl ${{ matrix.module }} -am
+          -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
+          -Dit.test='Visual*IT' -Dfailsafe.failIfNoSpecifiedTests=false
+          -Dvisual.enabled=true
+          -Dvisual.update=${{ inputs.update }}
+          -Dvisual.environment=playwright-java-1.65.2-noble-amd64
+          -Dvisual.environment.mismatch=fail
+          -Dtested.keycloak.version=${{ matrix.keycloak }} -Dtested.server.java=${{ matrix.server_java }}
+      - name: Upload the recorded baselines
+        if: always() && inputs.update != 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines-${{ matrix.runtime }}
+          path: ${{ matrix.module }}/src/test/resources/visual/
+          if-no-files-found: ignore
+      - name: Upload the visual report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-report-${{ matrix.runtime }}
+          path: ${{ matrix.module }}/target/visual/
+          if-no-files-found: ignore

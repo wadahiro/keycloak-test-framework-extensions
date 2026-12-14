@@ -1,0 +1,23 @@
+name: Record visual baselines
+
+# Run this manually on the branch whose baselines should change. It records them in the pinned reference
+# environment and uploads them as artifacts; download them, review the images and commit them as "test(visual): ...".
+# Nothing is committed or pushed by this workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'missing writes only absent baselines; true also replaces differing ones'
+        type: choice
+        options: [missing, 'true']
+        default: missing
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    uses: ./.github/workflows/visual.yml
+    with:
+      update: ${{ inputs.mode }}

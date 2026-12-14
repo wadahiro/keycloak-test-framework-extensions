@@ -98,6 +98,14 @@ Artifact `keycloak-test-framework-playwright`, package `io.github.wadahiro.keycl
 - `BrowserSession` (artifact `keycloak-test-framework-browser`, engine-neutral: `navigate`, `currentUrl`, `waitForUrl`, `fill`, `click`, `title`, `text`, `visibleText`, `isVisible`, `waitForVisible`, `clearCookies`, `screenshot`, `unwrap`) with `SeleniumBrowserSession.of(managedWebDriver)` and `PlaywrightBrowserSession.of(managedPlaywright)`; `InteractiveAuthenticationFlow.browser()` returns it, so `OidcAuthentication` and the SAML flow run on either engine; `samlClient.using(session)` binds an injected SAML client to another session; `@InjectSamlClient` and `@InjectOidcClient` log in with the test's Playwright session by default (`browser = BrowserEngine.PLAYWRIGHT|SELENIUM|NONE`, `playwrightRef`) and start no Selenium browser unless `SELENIUM`; `@InjectOidcClient` (artifact `keycloak-test-framework-auth-oidc`) injects an `OidcClient`, the Framework's `OAuthClient` without the driver, with `app.using(session).startLogin()`. Call `flow.browser().unwrap(ManagedWebDriver.class)` for Selenium page objects.
 - Settings `kctf.playwright.*` (browser, headless, timeout, trace, screenshot, output.dir, ...). Failed tests write `trace.zip` and `page-<n>.png` under `target/playwright/<Class>/<method>/`.
 
+## Visual regression
+
+Artifact `keycloak-test-framework-visual` (builds on the Playwright module), package `io.github.wadahiro.keycloak.testframework.visual`.
+
+- `@InjectVisual Visual visual`; `visual.assertMatches(name, page[, VisualOptions])`, `assertMatches(name, locator)`, `assertMatches(name, BufferedImage)`, `compare(...)` returning `VisualResult`, `assertNoUnresolvedMessageKeys(page, allowed...)`.
+- `VisualOptions` (immutable): `mask`, `pixelTolerance`, `maxDifferentPercent`, `viewport`, `viewportOnly`, `style`, `darkColorScheme`, `comparer`.
+- Baselines: `src/test/resources/visual/keycloak-<major>/<name>.png`; update with `-Dkctf.visual.update=missing|true` on the reference environment only; `kctf.visual.environment` names the reference environment and `kctf.visual.environment.mismatch=auto|skip|fail|compare` decides what a run in another environment does (`auto`: fail on CI, skip locally); updating in another environment needs `kctf.visual.update.force=true`. Failures write expected, actual and diff images and `target/visual/report.html`.
+
 ## SAML client login
 
 For SAML browser login, add `keycloak-test-framework-saml` with test scope and inject `@InjectSamlClient SamlClient`.

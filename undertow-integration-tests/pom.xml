@@ -8,6 +8,11 @@
     <artifactId>undertow-integration-tests</artifactId>
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
+        <visual.enabled>false</visual.enabled>
+        <visual.update>false</visual.update>
+        <visual.environment>
+        </visual.environment>
+        <visual.environment.mismatch>auto</visual.environment.mismatch>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -94,6 +99,12 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-visual</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <plugins>
@@ -134,6 +145,10 @@
                         <expected.server.java>${tested.server.java}</expected.server.java>
                         <unit.java.home>${unit.java.home}</unit.java.home>
                         <fixture.version>${project.version}</fixture.version>
+                        <kctf.visual.enabled>${visual.enabled}</kctf.visual.enabled>
+                        <kctf.visual.update>${visual.update}</kctf.visual.update>
+                        <kctf.visual.environment>${visual.environment}</kctf.visual.environment>
+                        <kctf.visual.environment.mismatch>${visual.environment.mismatch}</kctf.visual.environment.mismatch>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

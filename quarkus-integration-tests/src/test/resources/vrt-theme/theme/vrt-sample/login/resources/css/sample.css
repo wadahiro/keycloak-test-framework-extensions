@@ -1,0 +1,4 @@
+/* A CSS-only sample theme used by the visual tests. */
+#kc-header-wrapper { color: #ffd54f !important; letter-spacing: .25em; }
+.card-pf, .pf-c-login__main { border-top: 4px solid #e91e63 !important; }
+#kc-login, .pf-c-button.pf-m-primary { background-color: #e91e63 !important; border-color: #e91e63 !important; }

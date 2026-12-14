@@ -26,6 +26,7 @@ BREAKING CHANGE: replace kc.test.old-prefix with kc.test.new-prefix.
 ```
 
 Ordinary `build:`, `ci:`, `docs:`, `chore:`, `refactor:`, `style:`, and `test:` commits do not release.
+Commit re-recorded visual baselines as `test(visual): re-record baselines for <reason>`, from the artifacts of the *Record visual baselines* workflow. Do not add `[skip ci]`, because the release workflow skips tests for it. Bump `playwright.version`, the Playwright image tag and its digest in `.github/workflows/visual.yml` together, in their own pull request, followed by a re-record.
 A breaking change takes precedence even when the commit type normally does not release.
 Review commit messages for the Conventional Commits structure and English wording.
 If changes are squash-merged, the final squash message must carry the intended release type and breaking-change footer.

@@ -119,7 +119,7 @@ The module never downloads anything itself. If the browser cannot start, the err
 mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"
 ```
 
-For offline builds pre-populate the directory and set `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`. Playwright supports Debian and Ubuntu on Linux. The Playwright version is set by `playwright.version` in this project's parent POM and is not managed by the BOM, so you can pin your own.
+For offline builds pre-populate the directory and set `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`. Playwright supports Debian and Ubuntu on Linux. For visual baselines use the official `mcr.microsoft.com/playwright/java` container pinned by digest, which already contains the browsers; see [visual regression tests](visual-testing.md#reference-environment). The Playwright version is set by `playwright.version` in this project's parent POM and is not managed by the BOM, so you can pin your own.
 
 ## Performance
 

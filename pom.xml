@@ -27,6 +27,7 @@
         <module>extension-mail</module>
         <module>extension-browser</module>
         <module>extension-playwright</module>
+        <module>extension-visual</module>
         <module>extension-proxy</module>
         <module>examples/java11-unit-tests</module>
         <module>runtime-classpath-maven-plugin</module>

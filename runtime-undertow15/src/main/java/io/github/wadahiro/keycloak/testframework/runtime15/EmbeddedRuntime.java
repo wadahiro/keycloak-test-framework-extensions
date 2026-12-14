@@ -77,7 +77,9 @@ public class EmbeddedRuntime {
             } finally {
                 session.close();
             }
-            return "http://127.0.0.1:" + port + "/auth";
+            // "localhost", not the address: WebAuthn binds credentials to a domain name and browsers refuse an IP address.
+            // The listener stays on the loopback address.
+            return "http://localhost:" + port + "/auth";
         } catch (Throwable failure) {
             try {
                 stop();

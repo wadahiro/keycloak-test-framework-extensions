@@ -6,7 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -29,8 +29,10 @@ public class LdapDiagnosticsIT {
     @InjectLdapTestServer
     LdapTestServer ldap;
 
-    @BeforeAll
-    static void alwaysWriteABundle() {
+    // Not @BeforeAll: when the Framework restarts the embedded server for this class (a different provider set), Quarkus
+    // restores the system properties to what they were when the previous server started and drops these.
+    @BeforeEach
+    void alwaysWriteABundle() {
         System.setProperty("kctf.diagnostics", "always");
         System.setProperty("kctf.diagnostics.output.dir", "target/diagnostics-it");
     }

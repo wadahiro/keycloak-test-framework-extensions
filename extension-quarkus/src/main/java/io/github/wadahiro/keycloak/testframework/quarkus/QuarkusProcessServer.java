@@ -123,7 +123,19 @@ public final class QuarkusProcessServer implements KeycloakServer {
             if (Integer.parseInt(keycloakVersion.split("[.]", 2)[0]) < 26) bootstrapFrameworkAdminClient(tlsEnabled);
         } catch (Exception e) {
             stop();
-            throw new IllegalStateException("Unable to start the Quarkus Keycloak process; logs: " + runDirectory, e);
+            throw new IllegalStateException("Unable to start the Quarkus Keycloak process; logs: " + runDirectory
+                    + serverLogTail(), e);
+        }
+    }
+
+    /** The last lines of the server output, so a start that failed on CI says why without the run directory. */
+    private String serverLogTail() {
+        try {
+            List<String> lines = Files.readAllLines(runDirectory.resolve("server.log"), StandardCharsets.UTF_8);
+            return "\n--- last lines of server.log ---\n"
+                    + String.join("\n", lines.subList(Math.max(0, lines.size() - 40), lines.size()));
+        } catch (IOException | RuntimeException e) {
+            return "";
         }
     }
 

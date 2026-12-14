@@ -1,4 +1,4 @@
-package io.github.wadahiro.keycloak.testframework.quarkus;
+package io.github.wadahiro.keycloak.testframework.snapshot.timer;
 
 /** Shared barrier loaded with the Keycloak provider and invoked by HTTP and timer callbacks. */
 public final class RequestGate {

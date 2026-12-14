@@ -24,7 +24,7 @@ class H2SnapshotStorageIT {
                     catch (java.net.MalformedURLException failure) { throw new IllegalArgumentException(failure); }
                 }).toArray(java.net.URL[]::new);
         loader=new URLClassLoader(runtimeJars,ClassLoader.getPlatformClassLoader());
-        Class<?> type=loader.loadClass("io.github.wadahiro.keycloak.testframework.quarkus.H2DataSnapshot");
+        Class<?> type=loader.loadClass("io.github.wadahiro.keycloak.testframework.snapshot.control.H2DataSnapshot");
         capture=type.getDeclaredConstructor(Connection.class);capture.setAccessible(true);
         restore=type.getDeclaredMethod("restore");restore.setAccessible(true);
         close=type.getDeclaredMethod("close");close.setAccessible(true);

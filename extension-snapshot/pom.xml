@@ -15,6 +15,8 @@
     </dependencies>
   </dependencyManagement>
   <dependencies>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot-control</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot-timer</artifactId><version>${project.version}</version></dependency>
     <dependency>
       <groupId>org.keycloak.testframework</groupId>
       <artifactId>keycloak-test-framework-core</artifactId>

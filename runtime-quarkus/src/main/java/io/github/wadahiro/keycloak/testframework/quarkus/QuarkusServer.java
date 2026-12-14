@@ -18,6 +18,7 @@ import io.quarkus.bootstrap.app.AugmentAction;
 import io.quarkus.bootstrap.app.AdditionalDependency;
 import io.quarkus.bootstrap.app.CuratedApplication;
 import io.quarkus.bootstrap.app.QuarkusBootstrap;
+import io.github.wadahiro.keycloak.testframework.snapshot.control.SnapshotControl;
 import io.quarkus.bootstrap.app.RunningQuarkusApplication;
 import io.quarkus.bootstrap.app.StartupAction;
 import io.quarkus.bootstrap.model.ApplicationModel;
@@ -75,7 +76,7 @@ public class QuarkusServer {
             requestGate.install(application);
         }
         else System.out.println("KCTF_REQUEST_GATE_DISABLED keycloak=" + versionMajor);
-        QuarkusSnapshotControl snapshot = new QuarkusSnapshotControl(application, requestGate, versionMajor >= 26);
+        SnapshotControl snapshot = new SnapshotControl(application, requestGate, versionMajor >= 26);
         System.out.println("KCTF_SERVER_STARTED port=" + port);
         try (BufferedReader input = new BufferedReader(new InputStreamReader(System.in))) {
             for (String line; (line = input.readLine()) != null;) {
@@ -108,14 +109,17 @@ public class QuarkusServer {
         }
     }
 
+    private static final String GATE_PACKAGE = "io/github/wadahiro/keycloak/testframework/snapshot/timer";
+
     private static Path installRequestGateArchive(Path home, boolean includeTimerProvider) throws Exception {
         Path providers = home.resolve("providers");
         Files.createDirectories(providers);
         Path jarFile = providers.resolve("keycloak-test-request-gate.jar");
-        var location = Path.of(QuarkusServer.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        // The gate and timer classes are shared with the embedded server: they come from the snapshot-timer artifact.
+        var location = Path.of(Class.forName(GATE_PACKAGE.replace('/', '.') + ".RequestGate").getProtectionDomain().getCodeSource().getLocation().toURI());
         try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(jarFile))) {
             if (Files.isDirectory(location)) {
-                Path packageDirectory = location.resolve("io/github/wadahiro/keycloak/testframework/quarkus");
+                Path packageDirectory = location.resolve(GATE_PACKAGE);
                 try (var files = Files.list(packageDirectory)) {
                     String includedClasses = includeTimerProvider ? "(GatedTimerFactory|RequestGate)" : "RequestGate";
                     for (Path file : files.filter(p -> p.getFileName().toString().matches(includedClasses + "(\\$.*)?\\.class")).toList()) {
@@ -125,7 +129,7 @@ public class QuarkusServer {
             } else {
                 try (JarFile source = new JarFile(location.toFile())) {
                     String includedClasses = includeTimerProvider ? "(GatedTimerFactory|RequestGate)" : "RequestGate";
-                    for (JarEntry entry : source.stream().filter(e -> e.getName().matches("io/github/wadahiro/keycloak/testframework/quarkus/" + includedClasses + "(\\$.*)?\\.class")).toList()) {
+                    for (JarEntry entry : source.stream().filter(e -> e.getName().matches(GATE_PACKAGE + "/" + includedClasses + "(\\$.*)?\\.class")).toList()) {
                         output.putNextEntry(new JarEntry(entry.getName()));
                         try (var input = source.getInputStream(entry)) { input.transferTo(output); }
                         output.closeEntry();
@@ -134,7 +138,7 @@ public class QuarkusServer {
             }
             if (includeTimerProvider) {
                 output.putNextEntry(new JarEntry("META-INF/services/org.keycloak.timer.TimerProviderFactory"));
-                output.write("io.github.wadahiro.keycloak.testframework.quarkus.GatedTimerFactory\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                output.write((GATE_PACKAGE.replace('/', '.') + ".GatedTimerFactory\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 output.closeEntry();
             }
         }

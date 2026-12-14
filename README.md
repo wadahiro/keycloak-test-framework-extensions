@@ -5,6 +5,7 @@ Extensions for the [Keycloak Test Framework](https://github.com/keycloak/keycloa
 - browser testing with Playwright (login, SSO and logout, TOTP, passkeys, accessibility, video of failures)
 - OIDC and SAML client login, and identity brokering
 - mail flows such as password reset, LDAP federation, and a front proxy
+- small conveniences, such as `ProviderFiles` for deploying build output (globs, theme directories, EARs) without extra Maven wiring
 - visual regression tests for themes, and database or state snapshots
 
 ## Testing older Keycloak versions (optional feature)

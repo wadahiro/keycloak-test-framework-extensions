@@ -1,4 +1,4 @@
-package io.github.wadahiro.keycloak.testframework.quarkus;
+package io.github.wadahiro.keycloak.testframework.snapshot.timer;
 
 import java.lang.reflect.InvocationTargetException;
 

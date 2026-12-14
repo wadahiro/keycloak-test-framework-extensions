@@ -17,8 +17,18 @@ import org.keycloak.testframework.server.KeycloakServer;
 
 /** Snapshot reset on the Framework's own embedded server, with no runtime adapter. */
 public final class EmbeddedSnapshotExtension implements TestFrameworkExtension {
-    @Override public List<Class<?>> alwaysEnabledValueTypes() { return List.of(Snapshot.class); }
-    @Override public List<Supplier<?, ?>> suppliers() { return List.of(new EmbeddedSnapshotSupplier()); }
+    static {
+        // The HTTP gate adds a route to Quarkus' Vert.x router, which the embedded Keycloak drops as an unused bean
+        // unless it is marked unremovable. Quarkus reads this before the server starts, and the Framework loads its
+        // extensions before it starts one.
+        String key = "quarkus.arc.unremovable-types", router = "io.vertx.ext.web.Router";
+        String current = System.getProperty(key);
+        if (current == null || current.isBlank()) System.setProperty(key, router);
+        else if (!java.util.Arrays.asList(current.split(",")).contains(router)) System.setProperty(key, current + "," + router);
+    }
+
+    @Override public List<Class<?>> alwaysEnabledValueTypes() { return List.of(Snapshot.class, TimerGateSupplier.Marker.class); }
+    @Override public List<Supplier<?, ?>> suppliers() { return List.of(new EmbeddedSnapshotSupplier(), new TimerGateSupplier()); }
 
     static final class EmbeddedSnapshotSupplier implements Supplier<Snapshot, InjectSnapshot> {
         @Override public int order() { return 2000; }

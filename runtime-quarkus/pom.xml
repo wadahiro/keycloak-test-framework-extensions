@@ -5,6 +5,8 @@
   <artifactId>keycloak-test-runtime-quarkus-parent</artifactId><packaging>pom</packaging>
   <properties><maven.compiler.release>17</maven.compiler.release><quarkus.bootstrap.version>3.40.1.1</quarkus.bootstrap.version><runtime.version>26.8.2</runtime.version><runtime.java>25</runtime.java></properties>
   <dependencies>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot-control</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot-timer</artifactId><version>${project.version}</version><classifier>classes-only</classifier></dependency>
     <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-quarkus-server</artifactId><version>${runtime.version}</version></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-bootstrap-maven-resolver</artifactId><version>${quarkus.bootstrap.version}</version></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-bootstrap-app-model</artifactId><version>${quarkus.bootstrap.version}</version></dependency>

@@ -45,7 +45,9 @@ The extension resolves the artifact and makes it available to the selected serve
 Quarkus places it in the isolated server's `providers` directory before its bootstrap build; Undertow 15 deploys the artifact in the child JVM before Keycloak boots.
 Provider JAR dependencies should follow Keycloak's provider packaging guidance; the extension does not shade or rewrite provider artifacts.
 
-## Provider files on disk
+## Provider files on disk (a convenience)
+
+`ProviderFiles` is a convenience on top of the Framework's `dependency(...)`, not something you need for ordinary provider tests. Reach for it when you want to point at build output directly: a glob for a versioned file name, a sibling module's `target` directory without declaring it as a test dependency, an exploded theme directory, or, on Keycloak 15, an EAR.
 
 `dependency(groupId, artifactId)` resolves one JAR per artifact, without its transitive dependencies.
 When a test should deploy the exact archives that production ships, such as a provider JAR built by another module or an EAR for a WildFly-based Keycloak 15, add them as files with `ProviderFiles` (artifact `keycloak-test-framework-provider-files`, a dependency of both adapters):

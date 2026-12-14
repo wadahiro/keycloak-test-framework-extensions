@@ -1,4 +1,4 @@
-package io.github.wadahiro.keycloak.testframework.quarkus;
+package io.github.wadahiro.keycloak.testframework.snapshot.control;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -8,29 +8,48 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import io.quarkus.bootstrap.app.RunningQuarkusApplication;
 
-/** Performs database and Keycloak cache operations inside the bootstrapped Quarkus application. */
-final class QuarkusSnapshotControl implements AutoCloseable {
+/**
+ * Captures and restores the H2 database and the Keycloak caches inside a bootstrapped Quarkus application (a
+ * {@code RunningQuarkusApplication}, reached by reflection). Every operation runs under the gate, so no HTTP request or,
+ * when the timer gate is on, scheduled task is in flight.
+ */
+public final class SnapshotControl implements AutoCloseable {
     private static final String[] CACHES = {"realms", "realmRevisions", "users", "userRevisions", "authorization",
             "authorizationRevisions", "sessions", "clientSessions", "offlineSessions", "offlineClientSessions",
             "loginFailures", "authenticationSessions", "actionTokens", "keys"};
 
-    private final RunningQuarkusApplication application;
+    private final Object application;
     private final ClassLoader appClassLoader;
-    private final QuarkusRequestGate requestGate;
+    private final GateOps requestGate;
     private final boolean timerGateEnabled;
+    private boolean wrapScheduledTasks;
     private H2DataSnapshot database;
     private Map<String, byte[]> sessionCaches;
 
-    QuarkusSnapshotControl(RunningQuarkusApplication application, QuarkusRequestGate requestGate, boolean timerGateEnabled) {
+    /**
+     * @param application the {@code RunningQuarkusApplication}
+     * @param requestGate the barrier shared with the HTTP route (and the timer gate, if any)
+     * @param timerGateEnabled whether Keycloak's timer is the snapshot-gated one, which is then checked
+     */
+    public SnapshotControl(Object application, GateOps requestGate, boolean timerGateEnabled) throws ReflectiveOperationException {
         this.application = Objects.requireNonNull(application);
-        this.appClassLoader = application.getClassLoader();
+        this.appClassLoader = (ClassLoader) application.getClass().getMethod("getClassLoader").invoke(application);
         this.requestGate = Objects.requireNonNull(requestGate);
         this.timerGateEnabled = timerGateEnabled;
     }
 
-    synchronized void capture() throws Exception {
+    /**
+     * Holds Keycloak's scheduled tasks at the gate without a timer provider inside the server: before each operation
+     * every task that is not yet gated is cancelled and scheduled again wrapped in the gate. Needs Keycloak 26's timer API.
+     */
+    public SnapshotControl wrapScheduledTasks() {
+        this.wrapScheduledTasks = true;
+        return this;
+    }
+
+    public synchronized void capture() throws Exception {
+        gateScheduledTasks();
         requestGate.exclusive(() -> {
             captureExclusive();
             return null;
@@ -53,7 +72,8 @@ final class QuarkusSnapshotControl implements AutoCloseable {
         }
     }
 
-    synchronized void restore() throws Exception {
+    public synchronized void restore() throws Exception {
+        gateScheduledTasks();
         requestGate.exclusive(() -> {
             restoreExclusive();
             return null;
@@ -68,7 +88,7 @@ final class QuarkusSnapshotControl implements AutoCloseable {
         restoreSessionCaches(sessionFactory, sessionCaches);
     }
 
-    synchronized void release() {
+    public synchronized void release() {
         try {
             requestGate.exclusive(() -> {
                 releaseExclusive();
@@ -86,13 +106,73 @@ final class QuarkusSnapshotControl implements AutoCloseable {
         sessionCaches = null;
     }
 
-    private Object sessionFactory() throws Exception {
+    /**
+     * Gates the scheduled tasks now. Call it as soon as the server is up, so no task runs outside the gate; the
+     * operations repeat it for tasks scheduled later. When it wraps a task it also waits for a run that was already
+     * in progress, which the gate cannot see.
+     */
+    public void gateScheduledTasks() throws Exception {
+        if (!wrapScheduledTasks) return;
+        boolean changed = false;
+        Object sessionFactory = sessionFactory();
+        Class<?> timerClass = appClassLoader.loadClass("org.keycloak.timer.TimerProvider");
+        Object session = invoke(sessionFactory, "create");
+        try {
+            Object timer = invoke(session, "getProvider", timerClass);
+            Map<?, ?> tasks = new LinkedHashMap<>((Map<?, ?>) invoke(timer, "getTasks"));
+            Method schedule = timer.getClass().getMethod("schedule", Runnable.class, long.class, long.class, String.class);
+            for (Map.Entry<?, ?> task : tasks.entrySet()) {
+                Runnable runnable = (Runnable) invoke(task.getValue(), "getRunnable");
+                long interval = (Long) invoke(task.getValue(), "getIntervalMillis");
+                if (runnable instanceof GatedTask || interval <= 0) continue;
+                invoke(timer, "cancelTask", task.getKey());
+                schedule.invoke(timer, new GatedTask(requestGate, runnable), interval, interval, task.getKey());
+                changed = true;
+            }
+        } finally {
+            invoke(session, "close");
+        }
+        if (changed) awaitIdleTimerThreads();
+    }
+
+    /** A cancelled task that is running keeps running; java.util.Timer threads are named Timer-N, and idle ones wait. */
+    private static void awaitIdleTimerThreads() throws InterruptedException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            boolean running = false;
+            for (Thread thread : Thread.getAllStackTraces().keySet()) {
+                if (thread.getName().startsWith("Timer-") && thread.getState() == Thread.State.RUNNABLE) running = true;
+            }
+            if (!running) return;
+            Thread.sleep(20);
+        }
+    }
+
+    /** A scheduled task that runs inside the gate, so a snapshot waits for it and it waits for a snapshot. */
+    private static final class GatedTask implements Runnable {
+        private final GateOps gate;
+        private final Runnable task;
+
+        GatedTask(GateOps gate, Runnable task) { this.gate = gate; this.task = task; }
+
+        @Override public void run() {
+            gate.enter();
+            try {
+                task.run();
+            } finally {
+                gate.leave();
+            }
+        }
+    }
+
+    Object sessionFactory() throws Exception {
         Class<?> quarkusFactory = appClassLoader.loadClass(
                 "org.keycloak.quarkus.runtime.integration.QuarkusKeycloakSessionFactory");
         try {
             // Newer Keycloak exposes the concrete factory as a CDI bean.
-            return application.instance(quarkusFactory);
-        } catch (RuntimeException unavailable) {
+            return application.getClass().getMethod("instance", Class.class, java.lang.annotation.Annotation[].class)
+                    .invoke(application, quarkusFactory, new java.lang.annotation.Annotation[0]);
+        } catch (Exception unavailable) {
             // Keycloak 25 keeps the factory as a static singleton; newer releases expose it as a CDI bean.
             return quarkusFactory.getMethod("getInstance").invoke(null);
         }
@@ -105,7 +185,7 @@ final class QuarkusSnapshotControl implements AutoCloseable {
             if (timerGateEnabled) {
                 Class<?> timerClass = appClassLoader.loadClass("org.keycloak.timer.TimerProvider");
                 Object timer = invoke(session, "getProvider", timerClass);
-                if (timer == null || !timer.getClass().getName().startsWith("io.github.wadahiro.keycloak.testframework.quarkus.GatedTimerFactory$")) {
+                if (timer == null || !timer.getClass().getName().startsWith("io.github.wadahiro.keycloak.testframework.snapshot.timer.GatedTimerFactory$")) {
                     throw new IllegalStateException("The snapshot-gated Keycloak TimerProvider is not active");
                 }
             }

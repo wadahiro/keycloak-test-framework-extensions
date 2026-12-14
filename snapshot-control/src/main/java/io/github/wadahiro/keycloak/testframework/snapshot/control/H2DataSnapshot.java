@@ -1,4 +1,4 @@
-package io.github.wadahiro.keycloak.testframework.snapshot.embedded;
+package io.github.wadahiro.keycloak.testframework.snapshot.control;
 
 import java.sql.Connection;
 import java.sql.Blob;

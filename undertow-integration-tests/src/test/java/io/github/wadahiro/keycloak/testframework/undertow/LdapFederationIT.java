@@ -1,9 +1,11 @@
 package io.github.wadahiro.keycloak.testframework.undertow;
 
-import io.github.wadahiro.keycloak.testframework.snapshot.InjectSnapshot;
-import io.github.wadahiro.keycloak.testframework.snapshot.Snapshot;
 import java.util.List;
 import java.util.Map;
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
+import io.github.wadahiro.keycloak.testframework.snapshot.InjectSnapshot;
+import io.github.wadahiro.keycloak.testframework.snapshot.Snapshot;
 
 import com.unboundid.ldap.sdk.Modification;
 import com.unboundid.ldap.sdk.ModificationType;
@@ -16,14 +18,7 @@ import org.keycloak.representations.idm.ComponentRepresentation;
 import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
 import org.keycloak.testframework.annotations.TestSetup;
-import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.ManagedRealm;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
 
 import io.github.wadahiro.keycloak.testframework.ldap.InjectLdapTestServer;
 import io.github.wadahiro.keycloak.testframework.ldap.LdapTestServer;
@@ -47,14 +42,8 @@ public class LdapFederationIT {
     @InjectLdapTestServer
     LdapTestServer ldap;
 
-    @InjectOAuthClient
-    OAuthClient app;
-
-    @InjectPage
-    LoginPage loginPage;
-
-    @InjectWebDriver(lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
+    @InjectOidcClient
+    OidcClient app;
 
     @TestSetup
     public void configureLdapFederation() throws Exception {
@@ -140,13 +129,11 @@ public class LdapFederationIT {
     }
 
     private void authenticateAndAssertDepartment(String expectedDepartment) {
-        app.openLoginForm();
-        BrowserPageAssertions.waitForLoginForm(browser);
-        loginPage.fillLogin(USERNAME, PASSWORD);
-        loginPage.submit();
-        var authorization = app.parseLoginResponse();
-        assertTrue(authorization.isRedirected(), "LDAP login did not return to the OIDC client");
-        var tokens = app.doAccessTokenRequest(authorization.getCode());
+        var flow = app.startLogin();
+        flow.login(USERNAME, PASSWORD);
+        var authorization = flow.awaitAuthorizationResponse();
+        assertTrue(authorization.redirected(), "LDAP login did not return to the OIDC client");
+        var tokens = app.doAccessTokenRequest(authorization.code());
         assertTrue(tokens.isSuccess(), tokens.getErrorDescription());
 
         var users = realm.admin().users().search(USERNAME);

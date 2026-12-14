@@ -34,5 +34,20 @@
             <artifactId>keycloak-test-framework-ui</artifactId>
             <scope>compile</scope>
         </dependency>
+        <dependency>
+            <groupId>org.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-core</artifactId>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-builders</artifactId>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-playwright</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 </project>

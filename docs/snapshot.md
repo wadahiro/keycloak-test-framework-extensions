@@ -98,7 +98,7 @@ These lifecycles control when the Framework creates and destroys the injected re
 
 | Realm lifecycle | Framework behavior | With `@ResetKeycloakState` |
 | --- | --- | --- |
-| METHOD | Creates a realm for each test method and destroys it afterwards. | Unsupported. Snapshot rejects METHOD-scoped resources because it shares one database baseline across the class. |
+| METHOD | Creates a realm for each test method and destroys it afterwards. | Unsupported. Snapshot rejects METHOD-scoped resources because it shares one database baseline across the class. Resources that hold no server state, such as a Playwright session (they implement `ClientSideResource`), are accepted at any lifecycle. |
 | CLASS | Shares a realm within one test class and removes it after the class. This is the default. | Recommended. The post-`@TestSetup` state becomes the class baseline and is restored after every method. |
 | GLOBAL | Shares a realm across compatible test classes in one Framework registry and destroys it when the registry closes. | Rejected for stateful resources. A class-specific baseline could otherwise carry setup changes into another class, depending on execution order. |
 

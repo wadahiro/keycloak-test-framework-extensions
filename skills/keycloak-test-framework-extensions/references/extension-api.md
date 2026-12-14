@@ -87,6 +87,17 @@ For flows that send mail, add `keycloak-test-framework-mail` with test scope and
 The Framework's in-memory SMTP server is used and the realm is pointed at it automatically; the inbox joins the snapshot lifecycle.
 See the [mail testing guide](../../../docs/mail-testing.md).
 
+## Playwright
+
+Artifact `keycloak-test-framework-playwright`, package `io.github.wadahiro.keycloak.testframework.playwright`.
+
+- `@InjectPlaywright ManagedPlaywright pw` (lifecycle METHOD by default; CLASS allowed; GLOBAL rejected). `pw.page()`, `pw.newPage()`, `pw.context()`, `pw.newContext()`, `pw.session()`, `pw.reset()`, `pw.baseUrl()`, `pw.outputDirectory()` return plain Playwright objects.
+- `AuthorizationResponse.await(PlaywrightBrowserSession.of(page), redirectUri)` / `.parse(url)` (package `...browser`) replaces `oauth.parseLoginResponse()`; `KeycloakPages.login(page, user, password)`.
+- `KeycloakLogin.otp/otpFromText/configureOtp` and `Totp` (artifact `...browser`) answer OTP prompts and the Configure OTP required action; `VirtualAuthenticator.attach(page)` (Chromium) is a software passkey; `Accessibility.assertNoViolations(page)` runs axe-core (optional dependency `com.deque.html.axe-core:playwright`); `kctf.playwright.video=on|retain-on-failure` records videos.
+- `pw.session()` gives the session as a `BrowserSession`; `client.using(pw.session()).startLogin()` then `flow.login(user, password)` runs a login (for `OidcClient` and `SamlClient`).
+- `BrowserSession` (artifact `keycloak-test-framework-browser`, engine-neutral: `navigate`, `currentUrl`, `waitForUrl`, `fill`, `click`, `title`, `text`, `visibleText`, `isVisible`, `waitForVisible`, `clearCookies`, `screenshot`, `unwrap`) with `SeleniumBrowserSession.of(managedWebDriver)` and `PlaywrightBrowserSession.of(managedPlaywright)`; `InteractiveAuthenticationFlow.browser()` returns it, so `OidcAuthentication` and the SAML flow run on either engine; `samlClient.using(session)` binds an injected SAML client to another session; `@InjectSamlClient` and `@InjectOidcClient` log in with the test's Playwright session by default (`browser = BrowserEngine.PLAYWRIGHT|SELENIUM|NONE`, `playwrightRef`) and start no Selenium browser unless `SELENIUM`; `@InjectOidcClient` (artifact `keycloak-test-framework-auth-oidc`) injects an `OidcClient`, the Framework's `OAuthClient` without the driver, with `app.using(session).startLogin()`. Call `flow.browser().unwrap(ManagedWebDriver.class)` for Selenium page objects.
+- Settings `kctf.playwright.*` (browser, headless, timeout, trace, screenshot, output.dir, ...). Failed tests write `trace.zip` and `page-<n>.png` under `target/playwright/<Class>/<method>/`.
+
 ## SAML client login
 
 For SAML browser login, add `keycloak-test-framework-saml` with test scope and inject `@InjectSamlClient SamlClient`.

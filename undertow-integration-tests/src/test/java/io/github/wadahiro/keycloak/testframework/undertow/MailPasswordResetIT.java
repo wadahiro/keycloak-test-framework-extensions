@@ -3,20 +3,13 @@ package io.github.wadahiro.keycloak.testframework.undertow;
 import org.junit.jupiter.api.Test;
 import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
-import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.ManagedRealm;
 import org.keycloak.testframework.realm.RealmBuilder;
 import org.keycloak.testframework.realm.RealmConfig;
 import org.keycloak.testframework.realm.UserBuilder;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.page.LoginPasswordResetPage;
-import org.keycloak.testframework.ui.page.LoginPasswordUpdatePage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
 import io.github.wadahiro.keycloak.testframework.mail.InjectMailInbox;
 import io.github.wadahiro.keycloak.testframework.mail.Mail;
 import io.github.wadahiro.keycloak.testframework.mail.MailInbox;
@@ -33,38 +26,29 @@ public class MailPasswordResetIT {
     @InjectMailInbox
     MailInbox mail;
 
-    @InjectOAuthClient
-    OAuthClient app;
-
-    @InjectPage
-    LoginPage loginPage;
-
-    @InjectPage
-    LoginPasswordResetPage resetPage;
-
-    @InjectPage
-    LoginPasswordUpdatePage updatePage;
-
-    @InjectWebDriver(lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
+    @InjectOidcClient
+    OidcClient app;
 
     @Test
     void resetPasswordLinkArrivesByMailAndWorks() {
-        app.openLoginForm();
-        BrowserPageAssertions.waitForLoginForm(browser);
-        loginPage.resetPassword();
-        resetPage.changePassword("alice");
+        var flow = app.startLogin();
+        var browser = flow.browser();
+        browser.click("a[href*=\"reset-credentials\"]");
+        browser.fill("#username", "alice");
+        browser.click("input[type=submit], button[type=submit]");
 
         Mail reset = mail.awaitMail();
         assertEquals(java.util.List.of("alice@example.test"), reset.to());
-        browser.driver().navigate().to(reset.link("action-token"));
+        browser.navigate(reset.link("action-token"));
 
-        updatePage.changePassword("new-password", "new-password");
+        browser.fill("#password-new", "new-password");
+        browser.fill("#password-confirm", "new-password");
+        browser.click("input[type=submit], button[type=submit]");
 
         // Keycloak signs the user in after the update and redirects back to the client.
-        var authorization = app.parseLoginResponse();
-        assertTrue(authorization.isRedirected(), "Reset flow did not return to the OIDC client");
-        assertTrue(app.doAccessTokenRequest(authorization.getCode()).isSuccess());
+        var authorization = flow.awaitAuthorizationResponse();
+        assertTrue(authorization.redirected(), "Reset flow did not return to the OIDC client");
+        assertTrue(app.doAccessTokenRequest(authorization.code()).isSuccess());
         assertTrue(app.passwordGrantRequest("alice", "new-password").send().isSuccess());
     }
 

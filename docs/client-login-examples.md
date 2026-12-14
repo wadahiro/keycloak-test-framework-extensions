@@ -15,11 +15,11 @@ The dependency examples omit versions because they are managed by the extensions
 The shared flow interface standardizes browser access, not protocol results or client setup.
 OIDC continues to use the Framework's `OAuthClient` and token APIs.
 SAML uses the extension's `SamlClient` and validated assertion result.
-Both expose the same `ManagedWebDriver` so tests can interact with pages and redirects without assuming a fixed screen sequence.
+Both expose the same engine-neutral `BrowserSession` (`navigate`, `currentUrl`, `waitForUrl`, `fill`, `click`, `unwrap`) so tests can interact with pages and redirects without assuming a fixed screen sequence. A session runs on Selenium (`SeleniumBrowserSession.of(managedWebDriver)`) or on Playwright (`PlaywrightBrowserSession.of(managedPlaywright)`). `samlClient.using(session)` binds an injected SAML client to another session. Code that needs the Framework's page objects calls `flow.browser().unwrap(ManagedWebDriver.class)`.
 
 ## OIDC
 
-The Framework's `@InjectOAuthClient` performs the authorization redirect, browser login, authorization-code callback, token exchange, and user-info request.
+`@InjectOidcClient` injects the Framework's `OAuthClient` (as an `OidcClient`) for the realm. It logs in with the test's Playwright session by default; token, user-info and other back-channel requests are the Framework's.
 
 ```java
 @KeycloakIntegrationTest
@@ -27,19 +27,13 @@ class OidcBrowserLoginIT {
     @InjectUser(config = LoginUser.class)
     ManagedUser user;
 
-    @InjectOAuthClient(config = LoginClient.class, webDriverRef = "login")
-    OAuthClient oidc;
-
-    @InjectWebDriver(ref = "login")
-    ManagedWebDriver browser;
+    @InjectOidcClient(config = LoginClient.class)
+    OidcClient oidc;
 
     @Test
     void configuredAuthenticatorReturnsTheAuthenticatedUser() {
-        var flow = new OidcAuthentication(oidc, browser).startLogin();
-        LoginPage loginPage = flow.browser().page().createPage(LoginPage.class);
-        loginPage.assertCurrent();
-        loginPage.fillLogin(user.getUsername(), user.getPassword());
-        loginPage.submit();
+        var flow = oidc.startLogin();
+        flow.login(user.getUsername(), user.getPassword());
         var authorization = flow.awaitAuthorizationResponse();
         assertTrue(authorization.redirected());
         var tokens = oidc.doAccessTokenRequest(authorization.code());
@@ -50,7 +44,9 @@ class OidcBrowserLoginIT {
 }
 ```
 
-Add `org.keycloak.testframework:keycloak-test-framework-oauth` and `io.github.wadahiro.keycloak.testframework:keycloak-test-framework-auth-oidc` as test dependencies.
+Use `@InjectOAuthClient` with the Framework's `@InjectWebDriver` instead, or `browser = BrowserEngine.SELENIUM`, when a test needs the Framework's page objects.
+
+Add `io.github.wadahiro.keycloak.testframework:keycloak-test-framework-auth-oidc` (which brings the Framework OAuth module) as a test dependency.
 Configure the OAuth client and test user with the Framework's `ClientConfig` and `UserConfig` interfaces.
 The adapter shares browser-flow interaction with SAML while preserving the Framework's OIDC token APIs.
 To run the same login through a reverse proxy that adds request headers or reports a client address, set `oauth.baseUrl(proxy.getBaseUrl())` on an injected front proxy; see [testing behind a reverse proxy](front-proxy-testing.md).
@@ -69,15 +65,10 @@ class SamlBrowserLoginIT {
     @InjectSamlClient
     SamlClient saml;
 
-    @InjectPage
-    LoginPage loginPage;
-
     @Test
     void browserLoginReturnsAValidatedAssertion() {
         var flow = saml.startLogin();
-        loginPage.assertCurrent();
-        loginPage.fillLogin(user.getUsername(), user.getPassword());
-        loginPage.submit();
+        flow.login(user.getUsername(), user.getPassword());
         SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
         assertEquals(user.getUsername(), result.nameId());
         assertNotNull(result.sessionIndex());
@@ -85,9 +76,9 @@ class SamlBrowserLoginIT {
 }
 ```
 
-Use `startLogin()` and `flow.awaitResult(timeout, unit)` when a test needs to inspect or control the login page, exercise required actions, or drive additional browser steps. `doLogin(username, password)` is the short path for the normal username/password flow. The validated result also exposes `attributes()` so tests can assert configured SAML claims.
+`@InjectSamlClient` logs in with the test's Playwright session by default; `browser = BrowserEngine.SELENIUM` selects the Framework's Selenium browser (see [Playwright testing](playwright-testing.md)). Use `startLogin()` and `flow.awaitResult(timeout, unit)` when a test needs to inspect or control the login page, exercise required actions, or drive additional browser steps. `doLogin(username, password)` is the short path for the normal username/password flow. The validated result also exposes `attributes()` so tests can assert configured SAML claims.
 
-For custom authenticators, OTP/WebAuthn, consent, required actions, or custom login themes, use the interactive API and drive Framework page objects/browser interactions before inspecting the protocol result.
+For custom authenticators, OTP/WebAuthn, consent, required actions, or custom login themes, use the interactive API and drive the screens through `flow.browser()` before inspecting the protocol result.
 Registration and password reset are browser journeys that begin from Keycloak's login UI; follow the configured links and pages rather than assuming identical markup across themes.
 For reset links delivered by email, configure the Framework test email server and inspect the message there.
 Configure realm flows, required actions, users, and custom SPI through managed resources or the Keycloak Admin API.
@@ -100,22 +91,17 @@ For example, when the configured client requires consent, the test can assert an
 
 ```java
 var flow = saml.startLogin();
+flow.login(user.getUsername(), user.getPassword());
+
 var browser = flow.browser();
-
-LoginPage loginPage = browser.page().createPage(LoginPage.class);
-loginPage.assertCurrent();
-loginPage.fillLogin(user.getUsername(), user.getPassword());
-loginPage.submit();
-
-OAuthGrantPage consentPage = browser.page().createPage(OAuthGrantPage.class);
-consentPage.assertCurrent();
-consentPage.assertGrants(OAuthGrantPage.PROFILE_CONSENT_TEXT);
-consentPage.accept();
+browser.waitForVisible("#kc-login", BrowserSession.DEFAULT_TIMEOUT);
+assertTrue(browser.visibleText().contains("Profile"));
+browser.click("#kc-login");   // "Yes"
 
 SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
 ```
 
-For a custom authenticator or required action, create a Framework `AbstractPage` subclass for its screen and call `browser.page().createPage(YourPage.class)`, or use `browser.driver()` directly with Selenium. The flow helper does not assume a fixed sequence of screens; the test drives each expected step and waits for the final protocol response. OIDC tests start with `OidcAuthentication.startLogin()` and finish with `awaitAuthorizationResponse()`; token exchange remains on the injected Framework `OAuthClient`.
+For a custom authenticator or required action, use CSS selectors on `flow.browser()` (`fill`, `click`, `value`, `waitForVisible`, `visibleText`). `KeycloakLogin` covers Keycloak's own forms (`submit`, `password`, `social`, `updateProfile`). When a test needs the engine's own API, call `unwrap(Page.class)`, or use the Framework's page objects with `browser = BrowserEngine.SELENIUM` and `flow.browser().unwrap(ManagedWebDriver.class)`. The flow helper does not assume a fixed sequence of screens; the test drives each expected step and waits for the final protocol response. OIDC tests start with `oidc.startLogin()` and finish with `awaitAuthorizationResponse()`; token exchange remains on the injected `OidcClient`.
 
 The default SAML client requires Keycloak to sign its response and assertion and uses the realm's published signing certificate for validation. Provide a custom `ClientConfig` through `@InjectSamlClient(config = ...)` for client-specific settings.
 
@@ -156,9 +142,7 @@ IdP-initiated login works for existing clients and for temporary clients whose `
 
 ```java
 var flow = sp.startIdpInitiatedLogin();
-LoginPage loginPage = flow.browser().page().createPage(LoginPage.class);
-loginPage.fillLogin("alice", "alice-password");
-loginPage.submit();
+flow.login("alice", "alice-password");
 SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
 assertEquals("/dashboard", result.relayState());
 ```
@@ -199,8 +183,8 @@ idp.nextLogin(OidcIdentity.subject("directory-42")
         .claim("preferred_username", "alice")
         .claim("department", "engineering"));
 
-var flow = new OidcAuthentication(oauth, browser).startLogin();
-loginPage.clickSocial("partner");
+var flow = oauth.startLogin();
+KeycloakLogin.social(flow.browser(), "partner");
 // Drive any profile review, custom authenticator, consent, or required-action pages here.
 var authorization = flow.awaitAuthorizationResponse();
 assertTrue(authorization.redirected());

@@ -20,11 +20,14 @@ ManagedRealm realm;
 @InjectMailInbox
 MailInbox mail;
 
+@InjectPlaywright
+ManagedPlaywright pw;
+
 @Test
 void resetLinkWorks() {
     // ... submit the "forgot password" form ...
     Mail reset = mail.awaitMail();                 // waits up to 10 seconds
-    browser.driver().navigate().to(reset.link("action-token"));
+    pw.session().navigate(reset.link("action-token"));
 }
 ```
 
@@ -53,9 +56,8 @@ Open the link with `mail.awaitMail().link("action-token")` and check `emailVerif
   A link from self-registration verifies the address as soon as it is opened.
 - Keycloak 26 refuses to resend the verification mail within 30 seconds, and the interval is not configurable.
   The resend test is skipped there.
-- Newer Keycloak releases may not ask for a password on the registration form; check `registerPage.isPasswordPresent()`.
-- The Framework's page objects check page ids that only exist in the newer login themes, so `assertCurrent()` fails on
-  Keycloak 15. Assert on the mail and the admin API instead.
+- Newer Keycloak releases may not ask for a password on the registration form; check `browser.isVisible("#password")`.
+- Assert on the mail and the admin API rather than on page ids, which only exist in the newer login themes.
 - Sessions survive between test methods through the browser cookies. Call `realm.admin().logoutAll()` before a flow
   that must start at the login or registration page.
 

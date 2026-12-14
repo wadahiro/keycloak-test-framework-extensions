@@ -17,19 +17,16 @@ import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.InjectUser;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
 import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.ManagedRealm;
 import org.keycloak.testframework.realm.ManagedUser;
 import org.keycloak.testframework.realm.UserBuilder;
 import org.keycloak.testframework.realm.UserConfig;
 import org.keycloak.testframework.server.KeycloakServerConfig;
 import org.keycloak.testframework.server.KeycloakServerConfigBuilder;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
+import io.github.wadahiro.keycloak.testframework.browser.BrowserSession;
 import io.github.wadahiro.keycloak.testframework.proxy.FrontProxy;
 import io.github.wadahiro.keycloak.testframework.proxy.InjectFrontProxy;
 
@@ -50,14 +47,8 @@ class FrontProxyIT {
     @InjectFrontProxy
     FrontProxy proxy;
 
-    @InjectOAuthClient(webDriverRef = "front-proxy")
-    OAuthClient oauth;
-
-    @InjectWebDriver(ref = "front-proxy", lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
-
-    @InjectPage(webDriverRef = "front-proxy")
-    LoginPage loginPage;
+    @InjectOidcClient
+    OidcClient oauth;
 
     @Test
     @Order(1)
@@ -96,23 +87,22 @@ class FrontProxyIT {
         proxy.header(SUBJECT_HEADER, "CN=alice,O=Example").clientAddress("10.0.0.15");
         oauth.baseUrl(proxy.getBaseUrl());
 
-        oauth.openLoginForm();
-        BrowserPageAssertions.waitForLoginForm(browser);
-        assertTrue(browser.getCurrentUrl().startsWith(proxy.getRealmUrl(realm.getName()) + "/"), browser.getCurrentUrl());
-        loginPage.fillLogin(user.getUsername(), user.getPassword());
-        loginPage.submit();
+        var flow = oauth.startLogin();
+        var browser = flow.browser();
+        browser.waitForVisible("#username", BrowserSession.DEFAULT_TIMEOUT);
+        assertTrue(browser.currentUrl().startsWith(proxy.getRealmUrl(realm.getName()) + "/"), browser.currentUrl());
+        flow.login(user.getUsername(), user.getPassword());
 
-        var authorization = oauth.parseLoginResponse();
-        assertTrue(authorization.isRedirected(), "Current URL: " + browser.getCurrentUrl() + "\n"
-                + browser.driver().getPageSource());
-        var tokens = oauth.doAccessTokenRequest(authorization.getCode());
+        var authorization = flow.awaitAuthorizationResponse();
+        assertTrue(authorization.redirected(), "Current URL: " + browser.currentUrl() + "\n" + browser.visibleText());
+        var tokens = oauth.doAccessTokenRequest(authorization.code());
         assertTrue(tokens.isSuccess(), tokens.getErrorDescription());
         AccessToken token = new JWSInput(tokens.getAccessToken()).readJsonContent(AccessToken.class);
         assertEquals(proxy.getRealmUrl(realm.getName()), token.getIssuer());
         assertEquals(user.getUsername(), oauth.doUserInfoRequest(tokens.getAccessToken()).getUserInfo().getPreferredUsername());
 
-        browser.driver().get(proxy.getRealmUrl(realm.getName()) + "/custom-test-spi/request?header=" + SUBJECT_HEADER);
-        String page = browser.driver().getPageSource();
+        browser.navigate(proxy.getRealmUrl(realm.getName()) + "/custom-test-spi/request?header=" + SUBJECT_HEADER);
+        String page = browser.visibleText();
         assertTrue(page.contains("header=CN=alice,O=Example"), page);
         assertTrue(page.contains("remote-address=10.0.0.15"), page);
     }

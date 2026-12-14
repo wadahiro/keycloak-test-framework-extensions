@@ -15,27 +15,29 @@ import com.onelogin.saml2.authn.SamlResponse;
 import com.onelogin.saml2.settings.Saml2Settings;
 import com.onelogin.saml2.settings.SettingsBuilder;
 import io.github.wadahiro.keycloak.testframework.auth.InteractiveAuthenticationFlow;
+import io.github.wadahiro.keycloak.testframework.browser.BrowserSession;
+import io.github.wadahiro.keycloak.testframework.browser.KeycloakLogin;
+import io.github.wadahiro.keycloak.testframework.browser.SeleniumBrowserSession;
 import org.keycloak.testframework.realm.ManagedClient;
-import org.keycloak.testframework.ui.page.LoginPage;
 import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
-import org.openqa.selenium.support.PageFactory;
 
 public final class SamlClient implements AutoCloseable {
     private final String keycloakBase;
     private final String realm;
     private final String clientId;
     private final SamlAcs acs;
-    private final ManagedWebDriver browser;
+    private final BrowserSession browser;
     private final ManagedClient managedClient;
     private final Map<String, String> clientAttributes;
     private final Runnable release;
+    private final boolean view;
     private boolean closed;
     private String idpEntityId;
     private String ssoUrl;
     private String idpCertificate;
 
     SamlClient(String keycloakBase, String realm, String clientId, Map<String, String> clientAttributes, SamlAcs acs,
-            ManagedWebDriver browser, ManagedClient managedClient, Runnable release) {
+            BrowserSession browser, ManagedClient managedClient, Runnable release) {
         this.keycloakBase = keycloakBase;
         this.realm = realm;
         this.clientId = clientId;
@@ -44,12 +46,47 @@ public final class SamlClient implements AutoCloseable {
         this.browser = browser;
         this.managedClient = managedClient;
         this.release = release;
+        this.view = false;
+    }
+
+    private SamlClient(SamlClient base, BrowserSession browser) {
+        this.keycloakBase = base.keycloakBase;
+        this.realm = base.realm;
+        this.clientId = base.clientId;
+        this.clientAttributes = base.clientAttributes;
+        this.acs = base.acs;
+        this.browser = browser;
+        this.managedClient = base.managedClient;
+        this.release = base.release;
+        this.view = true;
+        this.idpEntityId = base.idpEntityId;
+        this.ssoUrl = base.ssoUrl;
+        this.idpCertificate = base.idpCertificate;
+    }
+
+    private BrowserSession session() {
+        if (browser == null) {
+            throw new IllegalStateException("SAML client " + clientId + " was injected with browser = NONE; "
+                    + "call using(session) with the browser session to drive the login");
+        }
+        return browser;
+    }
+
+    /**
+     * Returns a view of this client that drives logins in another browser session, for example
+     * {@code PlaywrightBrowserSession.of(playwright)}. The view shares the assertion consumer service and the client
+     * registration; closing it does nothing, the injected client owns them.
+     */
+    public SamlClient using(BrowserSession session) {
+        ensureMetadata();
+        return new SamlClient(this, session);
     }
 
     /**
      * Starts an SP-initiated login: sends a Redirect-binding AuthnRequest and expects the response to it.
      */
     public SamlLoginFlow startLogin() {
+        BrowserSession target = session();
         ensureMetadata();
         try {
             Saml2Settings settings = settings();
@@ -58,7 +95,7 @@ public final class SamlClient implements AutoCloseable {
             CompletableFuture<SamlAcs.Received> response = acs.register(relayState);
             String destination = ssoUrl + "?SAMLRequest=" + encode(request.getEncodedAuthnRequest())
                     + "&RelayState=" + encode(relayState);
-            browser.open(destination);
+            target.navigate(destination);
             return new SamlLoginFlow(request.getId(), relayState, response, settings);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to start SAML login for client " + clientId, e);
@@ -80,12 +117,13 @@ public final class SamlClient implements AutoCloseable {
      */
     public SamlLoginFlow startIdpInitiatedLogin(String relayState) {
         String destination = getIdpInitiatedSsoUrl();
+        BrowserSession target = session();
         ensureMetadata();
         try {
             Saml2Settings settings = settings();
             CompletableFuture<SamlAcs.Received> response = acs.registerUnsolicited();
             if (relayState != null) destination += "?RelayState=" + encode(relayState);
-            browser.open(destination);
+            target.navigate(destination);
             return new SamlLoginFlow(null, null, response, settings);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to start IdP-initiated SAML login for client " + clientId, e);
@@ -101,11 +139,7 @@ public final class SamlClient implements AutoCloseable {
     }
 
     private SamlLoginResult submitLogin(SamlLoginFlow flow, String username, String password) {
-        LoginPage loginPage = new LoginPage(browser);
-        PageFactory.initElements(browser.driver(), loginPage);
-        loginPage.assertCurrent();
-        loginPage.fillLogin(username, password);
-        loginPage.submit();
+        KeycloakLogin.submit(session(), username, password);
         return flow.awaitResult(30, TimeUnit.SECONDS);
     }
 
@@ -203,7 +237,7 @@ public final class SamlClient implements AutoCloseable {
      */
     @Override
     public synchronized void close() {
-        if (closed) return;
+        if (view || closed) return;
         closed = true;
         try {
             acs.close();
@@ -231,8 +265,8 @@ public final class SamlClient implements AutoCloseable {
          * Use it to drive custom authenticators, required actions, and other interactive steps.
          */
         @Override
-        public ManagedWebDriver browser() {
-            return browser;
+        public BrowserSession browser() {
+            return session();
         }
 
         public SamlLoginResult awaitResult(long timeout, TimeUnit unit) {

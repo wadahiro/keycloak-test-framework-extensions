@@ -16,9 +16,8 @@ import org.keycloak.testframework.injection.LifeCycle;
 import org.keycloak.testframework.realm.ClientBuilder;
 import org.keycloak.testframework.realm.ClientConfig;
 import org.keycloak.testframework.realm.ManagedRealm;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.page.LoginPage;
 
+import io.github.wadahiro.keycloak.testframework.browser.BrowserEngine;
 import io.github.wadahiro.keycloak.testframework.saml.DefaultSamlClientConfiguration;
 import io.github.wadahiro.keycloak.testframework.saml.InjectSamlClient;
 import io.github.wadahiro.keycloak.testframework.saml.SamlClient;
@@ -45,17 +44,14 @@ public class SamlExistingClientIT {
     @InjectRealm(fromJson = "/saml-existing-client-realm.json")
     ManagedRealm realm;
 
-    @InjectSamlClient(clientId = CLIENT_ID, lifecycle = LifeCycle.METHOD)
+    @InjectSamlClient(clientId = CLIENT_ID, lifecycle = LifeCycle.METHOD, browser = BrowserEngine.SELENIUM)
     SamlClient sp;
 
-    @InjectSamlClient(ref = "portal", clientId = PORTAL_CLIENT_ID, lifecycle = LifeCycle.METHOD)
+    @InjectSamlClient(ref = "portal", clientId = PORTAL_CLIENT_ID, lifecycle = LifeCycle.METHOD, browser = BrowserEngine.SELENIUM)
     SamlClient portal;
 
-    @InjectSamlClient(ref = "temporary", config = TemporaryIdpInitiatedClient.class)
+    @InjectSamlClient(ref = "temporary", config = TemporaryIdpInitiatedClient.class, browser = BrowserEngine.SELENIUM)
     SamlClient temporarySp;
-
-    @InjectPage
-    LoginPage loginPage;
 
     @BeforeEach
     void endPreviousSessions() {
@@ -147,9 +143,7 @@ public class SamlExistingClientIT {
     }
 
     private void login(SamlClient.SamlLoginFlow flow) {
-        BrowserPageAssertions.waitForLoginForm(flow.browser());
-        loginPage.fillLogin("alice", "alice-password");
-        loginPage.submit();
+        flow.login("alice", "alice-password");
     }
 
     public static final class TemporaryIdpInitiatedClient implements ClientConfig {

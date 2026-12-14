@@ -7,9 +7,6 @@ import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.InjectUser;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
 import org.keycloak.testframework.annotations.TestSetup;
-import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.FederatedIdentityBuilder;
 import org.keycloak.testframework.realm.IdentityProviderBuilder;
 import org.keycloak.testframework.realm.ManagedRealm;
@@ -17,16 +14,14 @@ import org.keycloak.testframework.realm.ManagedUser;
 import org.keycloak.testframework.realm.UserBuilder;
 import org.keycloak.testframework.realm.UserConfig;
 import org.keycloak.testframework.util.ApiUtil;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.page.PasswordPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
+import io.github.wadahiro.keycloak.testframework.browser.BrowserSession;
+import io.github.wadahiro.keycloak.testframework.browser.KeycloakLogin;
 import io.github.wadahiro.keycloak.testframework.broker.InjectOidcTestIdentityProvider;
 import io.github.wadahiro.keycloak.testframework.broker.OidcIdentity;
 import io.github.wadahiro.keycloak.testframework.broker.OidcTestIdentityProvider;
-import org.openqa.selenium.By;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,14 +39,8 @@ public class OidcPostBrokerFlowIT {
     @InjectUser(config = ExistingLinkedUser.class)
     ManagedUser user;
 
-    @InjectOAuthClient(webDriverRef = "post-broker")
-    OAuthClient app;
-
-    @InjectPage(webDriverRef = "post-broker")
-    LoginPage loginPage;
-
-    @InjectWebDriver(ref = "post-broker", lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
+    @InjectOidcClient
+    OidcClient app;
 
     @InjectOidcTestIdentityProvider
     OidcTestIdentityProvider identityProvider;
@@ -102,27 +91,22 @@ public class OidcPostBrokerFlowIT {
                 .claim("email", "already-linked@example.test")
                 .claim("email_verified", true));
 
-        app.openLoginForm();
-        BrowserPageAssertions.waitForLoginForm(browser);
-        loginPage.clickSocial(IDP_ALIAS);
+        var flow = app.startLogin();
+        var browser = flow.browser();
+        KeycloakLogin.social(browser, IDP_ALIAS);
 
         // The external IdP has returned; the configured post-broker authenticator asks for local credentials.
-        assertTrue(browser.driver().findElements(By.id("password")).size() > 0,
-                "Expected the post-broker password page, page=" + browser.page().getCurrentPageId()
-                        + ", url=" + browser.getCurrentUrl());
-        var usernameField = browser.driver().findElements(By.id("username"));
-        if (!usernameField.isEmpty()) {
-            usernameField.get(0).sendKeys(USERNAME);
+        browser.waitForVisible("#password", BrowserSession.DEFAULT_TIMEOUT);
+        if (browser.isVisible("#username")) {
+            browser.fill("#username", USERNAME);
         }
-        PasswordPage passwordPage = browser.page().createPage(PasswordPage.class);
-        passwordPage.fillPassword(user.getPassword());
-        passwordPage.submit();
-        BrowserPageAssertions.waitForUrlToLeave(browser, "/login-actions/post-broker-login");
+        KeycloakLogin.password(browser, user.getPassword());
+        browser.waitForUrl(url -> !url.contains("/login-actions/post-broker-login"), BrowserSession.DEFAULT_TIMEOUT);
 
-        var authorization = app.parseLoginResponse();
-        assertTrue(authorization.isRedirected(), "Post-broker flow did not return to the OIDC client: "
-                + browser.getCurrentUrl());
-        var tokens = app.doAccessTokenRequest(authorization.getCode());
+        var authorization = flow.awaitAuthorizationResponse();
+        assertTrue(authorization.redirected(), "Post-broker flow did not return to the OIDC client: "
+                + browser.currentUrl());
+        var tokens = app.doAccessTokenRequest(authorization.code());
         assertTrue(tokens.isSuccess(), tokens.getErrorDescription());
     }
 

@@ -20,6 +20,11 @@ import org.keycloak.testframework.realm.ManagedClient;
 import org.keycloak.testframework.realm.ManagedRealm;
 import org.keycloak.testframework.server.KeycloakUrls;
 import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
+
+import io.github.wadahiro.keycloak.testframework.browser.BrowserEngine;
+import io.github.wadahiro.keycloak.testframework.browser.BrowserSession;
+import io.github.wadahiro.keycloak.testframework.browser.SeleniumBrowserSession;
+import io.github.wadahiro.keycloak.testframework.playwright.ManagedPlaywright;
 import org.keycloak.testframework.util.ApiUtil;
 
 public final class SamlClientSupplier implements Supplier<SamlClient, InjectSamlClient> {
@@ -28,9 +33,14 @@ public final class SamlClientSupplier implements Supplier<SamlClient, InjectSaml
     @Override
     public List<Dependency> getDependencies(RequestedInstance<SamlClient, InjectSamlClient> context) {
         InjectSamlClient annotation = context.getAnnotation();
-        return DependenciesBuilder.create(KeycloakUrls.class)
-                .add(ManagedRealm.class, annotation.realmRef())
-                .add(ManagedWebDriver.class, annotation.webDriverRef()).build();
+        DependenciesBuilder dependencies = DependenciesBuilder.create(KeycloakUrls.class)
+                .add(ManagedRealm.class, annotation.realmRef());
+        if (annotation.browser() == BrowserEngine.SELENIUM) {
+            dependencies.add(ManagedWebDriver.class, annotation.webDriverRef());
+        } else if (annotation.browser() == BrowserEngine.PLAYWRIGHT) {
+            dependencies.add(ManagedPlaywright.class, annotation.playwrightRef());
+        }
+        return dependencies.build();
     }
 
     @Override
@@ -38,7 +48,11 @@ public final class SamlClientSupplier implements Supplier<SamlClient, InjectSaml
         InjectSamlClient annotation = context.getAnnotation();
         ManagedRealm realm = context.getDependency(ManagedRealm.class, annotation.realmRef());
         KeycloakUrls urls = context.getDependency(KeycloakUrls.class);
-        ManagedWebDriver browser = context.getDependency(ManagedWebDriver.class, annotation.webDriverRef());
+        BrowserSession browser = switch (annotation.browser()) {
+            case SELENIUM -> SeleniumBrowserSession.of(context.getDependency(ManagedWebDriver.class, annotation.webDriverRef()));
+            case PLAYWRIGHT -> context.getDependency(ManagedPlaywright.class, annotation.playwrightRef()).session();
+            case NONE -> null;
+        };
         if (!annotation.clientId().isBlank()) {
             return existingClient(annotation, realm, urls, browser);
         }
@@ -63,7 +77,7 @@ public final class SamlClientSupplier implements Supplier<SamlClient, InjectSaml
     }
 
     private static SamlClient existingClient(InjectSamlClient annotation, ManagedRealm realm, KeycloakUrls urls,
-            ManagedWebDriver browser) {
+            BrowserSession browser) {
         if (!annotation.config().equals(DefaultSamlClientConfiguration.class)) {
             throw new IllegalArgumentException("@InjectSamlClient config cannot be combined with clientId "
                     + annotation.clientId() + "; configure the existing client in the realm instead");
@@ -122,7 +136,9 @@ public final class SamlClientSupplier implements Supplier<SamlClient, InjectSaml
             RequestedInstance<SamlClient, InjectSamlClient> b) {
         return a.getAnnotation().ref().equals(b.getAnnotation().ref())
                 && a.getAnnotation().clientId().equals(b.getAnnotation().clientId())
-                && a.getAnnotation().config().equals(b.getAnnotation().config());
+                && a.getAnnotation().config().equals(b.getAnnotation().config())
+                && a.getAnnotation().browser() == b.getAnnotation().browser()
+                && a.getAnnotation().playwrightRef().equals(b.getAnnotation().playwrightRef());
     }
 
     @Override

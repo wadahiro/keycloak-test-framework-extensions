@@ -16,19 +16,16 @@ import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.InjectUser;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
 import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.ManagedRealm;
 import org.keycloak.testframework.realm.ManagedUser;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
-import org.openqa.selenium.htmlunit.HtmlUnitDriver;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
+import io.github.wadahiro.keycloak.testframework.browser.BrowserSession;
+import io.github.wadahiro.keycloak.testframework.playwright.InjectPlaywright;
+import io.github.wadahiro.keycloak.testframework.playwright.ManagedPlaywright;
 import io.github.wadahiro.keycloak.testframework.proxy.ClientCertificate;
 import io.github.wadahiro.keycloak.testframework.proxy.FrontProxy;
-import io.github.wadahiro.keycloak.testframework.proxy.FrontProxyBrowser;
 import io.github.wadahiro.keycloak.testframework.proxy.InjectFrontProxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,14 +55,11 @@ class FrontProxyTlsIT {
             clientCertificateSubjectHeader = SUBJECT_HEADER)
     FrontProxy requiredMtls;
 
-    @InjectOAuthClient(webDriverRef = "front-proxy-tls")
-    OAuthClient oauth;
+    @InjectOidcClient
+    OidcClient oauth;
 
-    @InjectWebDriver(ref = "front-proxy-tls", lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
-
-    @InjectPage(webDriverRef = "front-proxy-tls")
-    LoginPage loginPage;
+    @InjectPlaywright
+    ManagedPlaywright pw;
 
     @Test
     void keycloakBuildsHttpsUrlsForTheProxy() throws Exception {
@@ -79,27 +73,25 @@ class FrontProxyTlsIT {
     void browserLoginFromAPublicAddressCompletesOverHttps() throws Exception {
         // Over HTTPS the realm's default "SSL required: external requests" accepts a public client address.
         proxy.clientAddress("203.0.113.10");
-        FrontProxyBrowser.trust(browser, proxy);
         oauth.baseUrl(proxy.getBaseUrl());
         try (var backChannel = HttpClients.custom().setSSLContext(proxy.sslContext()).build()) {
             oauth.httpClient().set(backChannel);
 
-            oauth.openLoginForm();
-            BrowserPageAssertions.waitForLoginForm(browser);
-            assertTrue(browser.getCurrentUrl().startsWith(proxy.getRealmUrl(realm.getName()) + "/"), browser.getCurrentUrl());
-            loginPage.fillLogin(user.getUsername(), user.getPassword());
-            loginPage.submit();
+            var flow = oauth.startLogin();
+            var browser = flow.browser();
+            browser.waitForVisible("#username", BrowserSession.DEFAULT_TIMEOUT);
+            assertTrue(browser.currentUrl().startsWith(proxy.getRealmUrl(realm.getName()) + "/"), browser.currentUrl());
+            flow.login(user.getUsername(), user.getPassword());
 
-            var authorization = oauth.parseLoginResponse();
-            assertTrue(authorization.isRedirected(), "Current URL: " + browser.getCurrentUrl() + "\n"
-                    + browser.driver().getPageSource());
-            var tokens = oauth.doAccessTokenRequest(authorization.getCode());
+            var authorization = flow.awaitAuthorizationResponse();
+            assertTrue(authorization.redirected(), "Current URL: " + browser.currentUrl() + "\n" + browser.visibleText());
+            var tokens = oauth.doAccessTokenRequest(authorization.code());
             assertTrue(tokens.isSuccess(), tokens.getErrorDescription());
             AccessToken token = new JWSInput(tokens.getAccessToken()).readJsonContent(AccessToken.class);
             assertEquals(proxy.getRealmUrl(realm.getName()), token.getIssuer());
 
-            browser.driver().get(proxy.getRealmUrl(realm.getName()) + "/custom-test-spi/request");
-            assertTrue(browser.driver().getPageSource().contains("remote-address=203.0.113.10"), browser.driver().getPageSource());
+            browser.navigate(proxy.getRealmUrl(realm.getName()) + "/custom-test-spi/request");
+            assertTrue(browser.visibleText().contains("remote-address=203.0.113.10"), browser.visibleText());
         } finally {
             oauth.httpClient().reset();
         }
@@ -138,13 +130,19 @@ class FrontProxyTlsIT {
     }
 
     @Test
-    void htmlUnitPresentsAClientCertificate() {
-        assumeTrue(browser.driver() instanceof HtmlUnitDriver, "Only the htmlunit browser can present a client certificate");
-        FrontProxyBrowser.presentClientCertificate(browser, mtls, ClientCertificate.generate("CN=dave,O=Example"));
-
-        browser.driver().get(mtls.getRealmUrl(realm.getName()) + "/custom-test-spi/request?header=" + SUBJECT_HEADER);
-
-        assertTrue(browser.driver().getPageSource().contains("header=CN=dave,O=Example"), browser.driver().getPageSource());
+    void playwrightPresentsAClientCertificate() throws Exception {
+        var certificate = ClientCertificate.generate("CN=erin,O=Example");
+        var pfx = new java.io.ByteArrayOutputStream();
+        certificate.getKeyStore().store(pfx, certificate.getPassword());
+        var origin = java.net.URI.create(mtls.getBaseUrl());
+        var clientCertificate = new com.microsoft.playwright.options.ClientCertificate(
+                origin.getScheme() + "://" + origin.getAuthority())
+                .setPfx(pfx.toByteArray()).setPassphrase(new String(certificate.getPassword()));
+        try (var context = pw.newContext(options -> options.setClientCertificates(java.util.List.of(clientCertificate)))) {
+            var page = context.newPage();
+            page.navigate(mtls.getRealmUrl(realm.getName()) + "/custom-test-spi/request?header=" + SUBJECT_HEADER);
+            assertTrue(page.locator("body").innerText().contains("header=CN=erin,O=Example"), page.content());
+        }
     }
 
     private Map<String, String> providerView(HttpClient client, FrontProxy via, String header) throws Exception {

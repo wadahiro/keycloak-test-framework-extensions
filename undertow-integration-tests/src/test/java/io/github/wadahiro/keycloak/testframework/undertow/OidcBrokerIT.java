@@ -6,18 +6,14 @@ import org.junit.jupiter.api.Test;
 import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
 import org.keycloak.testframework.annotations.TestSetup;
-import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.IdentityProviderBuilder;
 import org.keycloak.testframework.realm.ManagedRealm;
 import org.keycloak.representations.idm.IdentityProviderMapperRepresentation;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.page.LoginUpdateProfilePage;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
+import io.github.wadahiro.keycloak.testframework.browser.BrowserSession;
+import io.github.wadahiro.keycloak.testframework.browser.KeycloakLogin;
 import io.github.wadahiro.keycloak.testframework.broker.BrokerIdentityLinks;
 import io.github.wadahiro.keycloak.testframework.broker.InjectOidcTestIdentityProvider;
 import io.github.wadahiro.keycloak.testframework.broker.OidcIdentity;
@@ -35,14 +31,8 @@ public class OidcBrokerIT {
     @InjectRealm
     ManagedRealm realm;
 
-    @InjectOAuthClient(webDriverRef = "broker-test")
-    OAuthClient app;
-
-    @InjectPage(webDriverRef = "broker-test")
-    LoginPage loginPage;
-
-    @InjectWebDriver(ref = "broker-test", lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
+    @InjectOidcClient
+    OidcClient app;
 
     @InjectOidcTestIdentityProvider
     OidcTestIdentityProvider identityProvider;
@@ -76,17 +66,16 @@ public class OidcBrokerIT {
                 .claim("email_verified", true)
                 .claim("department", "engineering"));
 
-        app.openLoginForm();
-        BrowserPageAssertions.waitForLoginForm(browser);
-        assertTrue(!browser.cookies().getAll().isEmpty(), "Keycloak login did not establish browser cookies");
-        loginPage.clickSocial(IDP_ALIAS);
-        completeProfileReviewIfRequired();
-        completeProfileRequiredActionIfPresent();
+        var flow = app.startLogin();
+        flow.browser().waitForVisible("#social-" + IDP_ALIAS, java.time.Duration.ofSeconds(10));
+        KeycloakLogin.social(flow.browser(), IDP_ALIAS);
+        completeProfileReviewIfRequired(flow.browser());
+        completeProfileRequiredActionIfPresent(flow.browser());
 
-        var authorization = app.parseLoginResponse();
-        assertTrue(authorization.isRedirected(), "Current URL: " + browser.getCurrentUrl() + "\n"
-                + browser.driver().getPageSource());
-        var tokens = app.doAccessTokenRequest(authorization.getCode());
+        var authorization = flow.awaitAuthorizationResponse();
+        assertTrue(authorization.redirected(), "Current URL: " + flow.browser().currentUrl() + "\n"
+                + flow.browser().visibleText());
+        var tokens = app.doAccessTokenRequest(authorization.code());
         assertTrue(tokens.isSuccess(), tokens.getErrorDescription());
         var userInfo = app.doUserInfoRequest(tokens.getAccessToken());
         assertTrue(userInfo.isSuccess());
@@ -101,21 +90,18 @@ public class OidcBrokerIT {
         assertEquals("engineering", user.getFirstName());
     }
 
-    private void completeProfileReviewIfRequired() {
-        BrowserPageAssertions.waitForElement(browser, org.openqa.selenium.By.id("firstName"));
-        BrowserPageAssertions.waitForElement(browser, org.openqa.selenium.By.id("lastName"));
-        var reviewPage = browser.page().createPage(LoginUpdateProfilePage.class);
-        assertEquals("engineering", reviewPage.getFirstName(),
+    private void completeProfileReviewIfRequired(BrowserSession browser) {
+        browser.waitForVisible("[name=lastName]", BrowserSession.DEFAULT_TIMEOUT);
+        assertEquals("engineering", browser.value("[name=firstName]"),
                 "The department claim mapper should set the local first name before profile review");
-        reviewPage.update(reviewPage.getFirstName(), "OIDC", reviewPage.getEmail());
+        KeycloakLogin.updateProfile(browser, null, "OIDC", null);
     }
 
-    private void completeProfileRequiredActionIfPresent() {
-        if (browser.getCurrentUrl().contains("execution=VERIFY_PROFILE")) {
-            var profilePage = browser.page().createPage(LoginUpdateProfilePage.class);
-            assertEquals("engineering", profilePage.getFirstName(),
+    private void completeProfileRequiredActionIfPresent(BrowserSession browser) {
+        if (browser.currentUrl().contains("execution=VERIFY_PROFILE")) {
+            assertEquals("engineering", browser.value("[name=firstName]"),
                     "The department claim mapper should set the local first name before required actions run");
-            profilePage.update(profilePage.getFirstName(), "OIDC", "brokered-oidc@example.test");
+            KeycloakLogin.updateProfile(browser, null, "OIDC", "brokered-oidc@example.test");
         }
     }
 }

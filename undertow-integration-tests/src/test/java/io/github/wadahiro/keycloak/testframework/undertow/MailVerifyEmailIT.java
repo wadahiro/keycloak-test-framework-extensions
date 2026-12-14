@@ -7,20 +7,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.ManagedRealm;
 import org.keycloak.testframework.realm.RealmBuilder;
 import org.keycloak.testframework.realm.RealmConfig;
 import org.keycloak.testframework.realm.UserBuilder;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.page.RegisterPage;
-import org.keycloak.testframework.ui.page.VerifyEmailPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
 import io.github.wadahiro.keycloak.testframework.mail.InjectMailInbox;
+import io.github.wadahiro.keycloak.testframework.playwright.InjectPlaywright;
+import io.github.wadahiro.keycloak.testframework.playwright.ManagedPlaywright;
 import io.github.wadahiro.keycloak.testframework.mail.Mail;
 import io.github.wadahiro.keycloak.testframework.mail.MailInbox;
 
@@ -40,20 +36,11 @@ public class MailVerifyEmailIT {
     @InjectMailInbox
     MailInbox mail;
 
-    @InjectOAuthClient
-    OAuthClient app;
+    @InjectOidcClient
+    OidcClient app;
 
-    @InjectPage
-    LoginPage loginPage;
-
-    @InjectPage
-    RegisterPage registerPage;
-
-    @InjectPage
-    VerifyEmailPage verifyEmailPage;
-
-    @InjectWebDriver
-    ManagedWebDriver browser;
+    @InjectPlaywright
+    ManagedPlaywright pw;
 
     @BeforeEach
     void endLeftoverSessions() {
@@ -69,7 +56,7 @@ public class MailVerifyEmailIT {
         assertEquals(List.of("carol@example.test"), verification.to());
         assertFalse(emailVerified("carol"));
 
-        browser.driver().navigate().to(verification.link("action-token"));
+        pw.session().navigate(verification.link("action-token"));
 
         assertTrue(emailVerified("carol"));
     }
@@ -79,14 +66,14 @@ public class MailVerifyEmailIT {
         register("dave");
         mail.awaitMail();
 
-        verifyEmailPage.clickResendEmail();
+        pw.session().click("a[href*=\"login-actions\"]");
         // Newer Keycloak releases refuse a resend within 30 seconds of the previous mail, and the interval is not configurable.
-        Assumptions.assumeFalse(browser.driver().getPageSource().contains("must wait"),
+        Assumptions.assumeFalse(pw.session().visibleText().contains("must wait"),
                 "This Keycloak rate-limits resending the verification mail");
         List<Mail> mails = mail.awaitMails(2, MailInbox.DEFAULT_TIMEOUT);
         assertEquals(2, mails.size());
 
-        browser.driver().navigate().to(mails.get(1).link("action-token"));
+        pw.session().navigate(mails.get(1).link("action-token"));
 
         assertTrue(emailVerified("dave"));
     }
@@ -99,22 +86,25 @@ public class MailVerifyEmailIT {
         assertFalse(emailVerified("bob"));
 
         // An admin-sent link first asks the user to confirm that they want to perform the action.
-        browser.driver().navigate().to(link);
-        browser.driver().findElement(org.openqa.selenium.By.cssSelector("#kc-info-message a")).click();
+        pw.session().navigate(link);
+        pw.session().click("#kc-info-message a");
         assertTrue(emailVerified("bob"));
     }
 
     private void register(String username) {
-        app.openLoginForm();
-        BrowserPageAssertions.waitForLoginForm(browser);
-        loginPage.clickRegister();
+        var browser = app.startLogin().browser();
+        browser.click("#kc-registration a");
         String email = username + "@example.test";
+        browser.fill("#firstName", "First");
+        browser.fill("#lastName", "Last");
+        browser.fill("#email", email);
+        browser.fill("#username", username);
         // Newer Keycloak releases may not ask for a password on the registration form.
-        if (registerPage.isPasswordPresent()) {
-            registerPage.register("First", "Last", email, username, "password-1", "password-1");
-        } else {
-            registerPage.registerWithoutPassword("First", "Last", email, username);
+        if (browser.isVisible("#password")) {
+            browser.fill("#password", "password-1");
+            browser.fill("#password-confirm", "password-1");
         }
+        browser.click("input[type=submit], button[type=submit]");
     }
 
     private boolean emailVerified(String username) {

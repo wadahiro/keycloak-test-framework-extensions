@@ -44,5 +44,10 @@
             <artifactId>java-saml-core</artifactId>
             <version>2.9.0</version>
         </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-playwright</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 </project>

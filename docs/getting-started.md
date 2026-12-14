@@ -91,6 +91,8 @@ For flows that send mail, such as password reset, add the mail helper. It builds
 
 See [testing mail flows](mail-testing.md).
 
+For browser tests driven by Playwright instead of Selenium, add `keycloak-test-framework-playwright`. See [browser tests with Playwright](playwright-testing.md).
+
 The extensions BOM also manages Keycloak Test Framework modules. For OIDC browser-flow tests, add its OAuth module:
 
 ```xml
@@ -101,7 +103,7 @@ The extensions BOM also manages Keycloak Test Framework modules. For OIDC browse
 </dependency>
 ```
 
-The Framework's OAuth module provides `@InjectOAuthClient`. To use the shared browser journey API for OIDC, add this repository's auth helper as a test dependency:
+The Framework's OAuth module provides `@InjectOAuthClient`. To use the shared browser journey API for OIDC, or to log in with Playwright without a Selenium browser, add this repository's auth helper, which provides `@InjectOidcClient`, as a test dependency:
 
 ```xml
 <dependency>

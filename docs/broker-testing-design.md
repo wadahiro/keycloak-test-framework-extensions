@@ -29,7 +29,7 @@ The test IdP is separate from the app-facing test client:
 
 | Role | OIDC | SAML |
 | --- | --- | --- |
-| Start login to Keycloak under test | Framework `OAuthClient`, optionally through `OidcAuthentication` | Extension `SamlClient` |
+| Start login to Keycloak under test | `OidcClient` (`startLogin()`) | Extension `SamlClient` |
 | Simulate the external IdP | `OidcTestIdentityProvider` | `SamlTestIdentityProvider` |
 | Complete and inspect the app-facing response | Framework OIDC token/user-info helpers | Extension's validated SAML ACS result |
 
@@ -57,7 +57,7 @@ Before starting a login, the test selects the next external identity, for exampl
 Create and configure the identity provider in the managed realm using the Framework's `IdentityProviderBuilder` and Admin API. Set the alias, mapper configuration, `firstBrokerLoginFlowAlias`, and `postBrokerLoginFlowAlias` explicitly. The IdP fixture contributes protocol endpoint and key settings; register created provider and mapper resources for cleanup with the managed realm.
 
 The app-facing browser flow remains interactive.
-Use `OidcAuthentication.startLogin()` or `saml.startLogin()`, then drive every expected Keycloak screen through the returned `InteractiveAuthenticationFlow.browser()` and Framework page objects or Selenium.
+Use `oidc.startLogin()` or `saml.startLogin()`, then drive every expected Keycloak screen through the returned `InteractiveAuthenticationFlow.browser()`, an engine-neutral `BrowserSession` (Playwright by default). Use CSS selectors, `KeycloakLogin.social` and `KeycloakLogin.updateProfile`; call `unwrap(...)` for the engine's own API.
 This gives both protocols the same browser interaction surface for custom authenticators, consent pages, account-link confirmation, and required actions before checking their protocol-specific response.
 
 ## Scenarios covered
@@ -90,11 +90,11 @@ Use a separate Keycloak server when the test needs implementation-to-implementat
 ## Custom authenticators and required actions
 
 Start the OIDC or SAML app-facing login and keep the returned flow object.
-For SAML, `flow.browser()` returns the Framework-managed browser; for OIDC, use the injected `ManagedWebDriver` associated with the `OAuthClient`.
-After each expected screen, create the matching Framework page object or use Selenium through `browser.driver()`.
+`flow.browser()` returns a `BrowserSession` for both protocols, running in the test's Playwright session by default.
+After each expected screen, drive it with CSS selectors (`fill`, `click`, `waitForVisible`). With `browser = BrowserEngine.SELENIUM`, `unwrap(ManagedWebDriver.class)` gives the Framework's page objects.
 This is the same interaction pattern used by the post-login integration test, which handles an extra authenticator screen after the broker has identified an already-linked user.
 
-For an application-defined authenticator, install its provider in the Keycloak runtime used by the test and supply a page object for its theme form.
+For an application-defined authenticator, install its provider in the Keycloak runtime used by the test and drive its theme form with CSS selectors.
 The extension does not define the authenticator SPI or assume a fixed screen sequence.
 Built-in required actions such as profile update can be tested in the same way by adding the action to the user or by using the first broker login flow's review-profile step.
 

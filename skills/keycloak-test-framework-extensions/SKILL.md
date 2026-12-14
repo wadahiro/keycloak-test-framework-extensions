@@ -34,6 +34,7 @@ Do not describe this as same-JVM embedded execution.
 7. Read [browser login examples](../../docs/client-login-examples.md) when testing OIDC or SAML clients, including SAML clients imported with realm JSON and IdP-initiated SAML login.
 8. Read [testing behind a reverse proxy](../../docs/front-proxy-testing.md) when a provider depends on a header set by a reverse proxy or on the client address from `X-Forwarded-For`.
 9. Read [testing mail flows](../../docs/mail-testing.md) when a test needs to receive Keycloak mail such as password reset; the Framework's own `@InjectMailServer` is used, with no extension code.
+10. Read [browser tests with Playwright](../../docs/playwright-testing.md) when a test needs a real browser session through `@InjectPlaywright`, with per-test isolation and failure traces; it is optional and adds a large dependency.
 
 Use separate Maven modules for Keycloak SPI development and Framework-based integration tests.
 The SPI module compiles against the target Keycloak API and its supported JDK; the integration-test module consumes the built SPI artifact and contains the modern Framework/JUnit tests.

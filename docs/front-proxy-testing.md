@@ -52,26 +52,19 @@ class ClientCertificateHeaderIT {
     @InjectFrontProxy
     FrontProxy proxy;
 
-    @InjectOAuthClient(webDriverRef = "proxied")
-    OAuthClient oauth;
-
-    @InjectWebDriver(ref = "proxied")
-    ManagedWebDriver browser;
-
-    @InjectPage(webDriverRef = "proxied")
-    LoginPage loginPage;
+    @InjectOidcClient
+    OidcClient oauth;
 
     @Test
     void authenticatorReadsTheForwardedSubject() {
         proxy.header("X-Client-Cert-Subject", "CN=alice,O=Example").clientAddress("10.0.0.15");
         oauth.baseUrl(proxy.getBaseUrl());
 
-        oauth.openLoginForm();
-        loginPage.fillLogin(user.getUsername(), user.getPassword());
-        loginPage.submit();
+        var flow = oauth.startLogin();
+        flow.login(user.getUsername(), user.getPassword());
 
-        var authorization = oauth.parseLoginResponse();
-        assertTrue(authorization.isRedirected());
+        var authorization = flow.awaitAuthorizationResponse();
+        assertTrue(authorization.redirected());
     }
 
     public static class AliceUser implements UserConfig {
@@ -120,12 +113,11 @@ Clients must trust the generated certificate:
 
 - `proxy.sslContext()` returns a client `SSLContext` that trusts it, for `java.net.http.HttpClient.newBuilder().sslContext(...)` or Apache HttpClient's `HttpClients.custom().setSSLContext(...)`.
   `getCertificate()` and `getTrustStore()` expose the certificate and a PKCS #12 trust store holding it.
-- The Framework `OAuthClient` sends its token and user-info requests with its own HTTP client, which trusts only the JDK defaults.
+- The `OidcClient` (the Framework `OAuthClient`) sends its token and user-info requests with its own HTTP client, which trusts only the JDK defaults.
   Replace it for the test with `oauth.httpClient().set(HttpClients.custom().setSSLContext(proxy.sslContext()).build())` and restore it with `oauth.httpClient().reset()`.
-- Browsers: the Framework's `chrome-headless` browser runs with `--ignore-certificate-errors` and needs no configuration.
-  For the `htmlunit` browser (the Framework default when `kc.test.browser` is not set), call `FrontProxyBrowser.trust(browser, proxy)` before the first request; it installs the proxy's trust through HtmlUnit's public `WebClientOptions#setSSLContext`.
-  `FrontProxyBrowser.trust` does nothing for `chrome-headless`. The headed `chrome` browser and Firefox show a certificate error page; use `chrome-headless` or `htmlunit`.
-  `FrontProxyBrowser` needs the Framework UI module on the test classpath, which browser tests already have.
+- Browsers: the Playwright context ignores HTTPS errors by default (the Framework's certificates are self-signed), so the proxy's certificate needs no configuration there.
+  For the Selenium `htmlunit` browser (the Framework default when `kc.test.browser` is not set), call `FrontProxyBrowser.trust(browser, proxy)` before the first request; it installs the proxy's trust through HtmlUnit's public `WebClientOptions#setSSLContext`. `FrontProxyBrowser.presentClientCertificate` also lets HtmlUnit present a client certificate. In Playwright, pass the certificate to a new context: `pw.newContext(o -> o.setClientCertificates(List.of(new com.microsoft.playwright.options.ClientCertificate(origin).setPfx(pfxBytes).setPassphrase(password))))`, where `origin` is the proxy's scheme and authority and the PKCS #12 bytes come from `ClientCertificate.getKeyStore().store(...)`; see `FrontProxyTlsIT`.
+  `FrontProxyBrowser` needs the Framework UI module on the test classpath.
 
 ```java
 @InjectFrontProxy(tls = true)
@@ -134,14 +126,12 @@ FrontProxy proxy;
 @Test
 void loginFromAPublicAddress() throws Exception {
     proxy.clientAddress("203.0.113.10");
-    FrontProxyBrowser.trust(browser, proxy);
     oauth.baseUrl(proxy.getBaseUrl());
     try (var backChannel = HttpClients.custom().setSSLContext(proxy.sslContext()).build()) {
         oauth.httpClient().set(backChannel);
-        oauth.openLoginForm();
-        loginPage.fillLogin(user.getUsername(), user.getPassword());
-        loginPage.submit();
-        var tokens = oauth.doAccessTokenRequest(oauth.parseLoginResponse().getCode());
+        var flow = oauth.startLogin();
+        flow.login(user.getUsername(), user.getPassword());
+        var tokens = oauth.doAccessTokenRequest(flow.awaitAuthorizationResponse().code());
         assertTrue(tokens.isSuccess());
     } finally {
         oauth.httpClient().reset();

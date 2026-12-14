@@ -6,18 +6,12 @@ import org.junit.jupiter.api.Test;
 import org.keycloak.testframework.annotations.InjectRealm;
 import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
 import org.keycloak.testframework.annotations.TestSetup;
-import org.keycloak.testframework.injection.LifeCycle;
-import org.keycloak.testframework.oauth.OAuthClient;
-import org.keycloak.testframework.oauth.annotations.InjectOAuthClient;
 import org.keycloak.testframework.realm.IdentityProviderBuilder;
 import org.keycloak.testframework.realm.ManagedRealm;
-import org.keycloak.testframework.ui.annotations.InjectWebDriver;
-import org.keycloak.testframework.ui.annotations.InjectPage;
-import org.keycloak.testframework.ui.page.IdpReviewUserProfilePage;
-import org.keycloak.testframework.ui.page.LoginPage;
-import org.keycloak.testframework.ui.webdriver.ManagedWebDriver;
-import org.openqa.selenium.By;
 
+import io.github.wadahiro.keycloak.testframework.auth.InjectOidcClient;
+import io.github.wadahiro.keycloak.testframework.auth.OidcClient;
+import io.github.wadahiro.keycloak.testframework.browser.KeycloakLogin;
 import io.github.wadahiro.keycloak.testframework.broker.BrokerIdentityLinks;
 import io.github.wadahiro.keycloak.testframework.broker.InjectSamlTestIdentityProvider;
 import io.github.wadahiro.keycloak.testframework.broker.SamlIdentity;
@@ -39,17 +33,11 @@ public class SamlBrokerIT {
     @InjectRealm
     ManagedRealm realm;
 
-    @InjectPage(webDriverRef = "broker-test")
-    LoginPage loginPage;
-
-    @InjectOAuthClient(ref = "broker-login", webDriverRef = "broker-test")
-    OAuthClient brokerLogin;
-
-    @InjectSamlClient(webDriverRef = "broker-test")
+    @InjectSamlClient
     SamlClient app;
 
-    @InjectWebDriver(ref = "broker-test", lifecycle = LifeCycle.CLASS)
-    ManagedWebDriver browser;
+    @InjectOidcClient(ref = "broker-login")
+    OidcClient brokerLogin;
 
     @InjectSamlTestIdentityProvider
     SamlTestIdentityProvider identityProvider;
@@ -75,29 +63,21 @@ public class SamlBrokerIT {
         if (keycloak15) {
             // Keycloak 15 stores broker and SP request IDs under the same client note.
             // Complete broker login first so the subsequent SP request sets the response correlation ID.
-            brokerLogin.openLoginForm();
-            BrowserPageAssertions.waitForLoginForm(browser);
-            loginPage.clickSocial(IDP_ALIAS);
-            completeProfileReviewIfRequired();
-            assertTrue(brokerLogin.parseLoginResponse().isRedirected());
+            var warmUp = brokerLogin.startLogin();
+            KeycloakLogin.social(warmUp.browser(), IDP_ALIAS);
+            KeycloakLogin.updateProfile(warmUp.browser(), "Brokered", "SAML", "brokered-saml@example.test");
+            assertTrue(warmUp.awaitAuthorizationResponse().redirected());
         }
 
         var flow = app.startLogin();
         if (!keycloak15) {
-            BrowserPageAssertions.waitForLoginForm(browser);
-            loginPage.clickSocial(IDP_ALIAS);
-            completeProfileReviewIfRequired();
+            KeycloakLogin.social(flow.browser(), IDP_ALIAS);
+            KeycloakLogin.updateProfile(flow.browser(), "Brokered", "SAML", "brokered-saml@example.test");
         }
         SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
         assertNotNull(result.nameId());
         var linkedUser = BrokerIdentityLinks.forRealm(realm).findByUsername(LOCAL_USERNAME);
         var link = linkedUser.identityProvider(IDP_ALIAS).orElseThrow();
         assertEquals(REMOTE_SUBJECT, link.externalUserId());
-    }
-
-    private void completeProfileReviewIfRequired() {
-        BrowserPageAssertions.waitForElement(browser, By.id("firstName"));
-        var reviewPage = browser.page().createPage(IdpReviewUserProfilePage.class);
-        reviewPage.update("Brokered", "SAML", "brokered-saml@example.test");
     }
 }

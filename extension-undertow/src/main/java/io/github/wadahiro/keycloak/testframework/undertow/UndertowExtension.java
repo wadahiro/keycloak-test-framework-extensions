@@ -68,6 +68,9 @@ public final class UndertowExtension implements TestFrameworkExtension {
         @Override public void onBeforeEach(InstanceContext<Snapshot, InjectSnapshot> context) {
             if (context.getValue() instanceof DisabledSnapshot) return;
             for (InstanceContext<?, ?> resource : context.getRegistry().getDeployedInstances()) {
+                if (resource.getValue() instanceof io.github.wadahiro.keycloak.testframework.snapshot.ClientSideResource) {
+                    continue; // holds no server state, so a restore cannot affect it at any lifecycle
+                }
                 if (resource.getLifeCycle() == LifeCycle.METHOD) {
                     throw new IllegalArgumentException("@InjectSnapshot requires CLASS resources; METHOD resource: "
                             + resource.getRequestedValueType().getSimpleName());

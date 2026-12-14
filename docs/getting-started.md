@@ -79,6 +79,18 @@ The LDAP helper uses UnboundID's in-memory LDAP server and restores its director
 It can load custom schema files and emulate `memberOf`.
 See [LDAP federation testing](ldap-testing.md) for setup and scope.
 
+For flows that send mail, such as password reset, add the mail helper. It builds on the Framework's in-memory SMTP server:
+
+```xml
+<dependency>
+    <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+    <artifactId>keycloak-test-framework-mail</artifactId>
+    <scope>test</scope>
+</dependency>
+```
+
+See [testing mail flows](mail-testing.md).
+
 The extensions BOM also manages Keycloak Test Framework modules. For OIDC browser-flow tests, add its OAuth module:
 
 ```xml

@@ -70,6 +70,12 @@
             <artifactId>keycloak-test-framework-oauth</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-mail</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

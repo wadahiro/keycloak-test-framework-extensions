@@ -3,7 +3,7 @@
 Install the required modules locally until artifacts are published:
 
 ```sh
-mvn -pl runtime-classpath-maven-plugin,extension-quarkus,extension-snapshot,extension-saml,extension-broker,extension-ldap,extension-proxy,runtime-quarkus/26 -am install -DskipTests
+mvn -pl runtime-classpath-maven-plugin,extension-quarkus,extension-snapshot,extension-saml,extension-broker,extension-ldap,extension-mail,extension-proxy,runtime-quarkus/26 -am install -DskipTests
 # For the Keycloak 15.0.2 adapter and integration tests:
 mvn -Pundertow15 -pl undertow-integration-tests -am install -DskipTests
 ```
@@ -79,6 +79,13 @@ It starts an UnboundID in-memory LDAP server and restores its directory snapshot
 Writes through `ldap.directory()` bypass the emulation until the next LDAP client read, snapshot capture, or `ldap.synchronizeMemberOf()`.
 Both options are off by default.
 See the [LDAP testing guide](../../../docs/ldap-testing.md).
+
+## Mail
+
+For flows that send mail, add `keycloak-test-framework-mail` with test scope and inject `@InjectMailInbox MailInbox`.
+`awaitMail()` returns a `Mail` with `subject()`, `to()`, `text()`, `html()`, and `link("fragment")`.
+The Framework's in-memory SMTP server is used and the realm is pointed at it automatically; the inbox joins the snapshot lifecycle.
+See the [mail testing guide](../../../docs/mail-testing.md).
 
 ## SAML client login
 

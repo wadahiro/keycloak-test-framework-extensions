@@ -121,6 +121,29 @@ jobs:
           fi
           mvn "${args[@]}"
 
+  framework-embedded:
+    name: Extensions on the Framework's embedded server
+    needs: maven-cache
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/maven-cache-key
+      - name: Install the system libraries Chromium needs for the Playwright tests
+        run: sudo npx --yes playwright@latest install-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+      - name: Verify the extensions without a runtime adapter
+        run: mvn -B -Pframework-embedded -pl framework-integration-tests -am verify
+
   visual:
     name: Visual baselines
     # Enable once the baselines are committed: set the repository variable VISUAL_CHECKS to true.

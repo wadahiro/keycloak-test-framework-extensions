@@ -69,6 +69,8 @@ A path that does not exist, a glob that matches no file or several, and a file t
 
 When the provider file comes from a sibling module of the same reactor, declare that module as a `test` dependency of the integration-test module (`<type>ear</type>` for an EAR) so Maven builds it first; exclude it from the test class path with Failsafe's `classpathDependencyExcludes` if it should not be there.
 
+Without a runtime adapter (on the Framework's embedded server) `ProviderFiles` cannot hand files to the server, so it translates them: a directory with a `theme` folder becomes the `spi-theme--folder--dir` option (one such directory), and a JAR built by Maven becomes `dependency(groupId, artifactId)` from the coordinates in its `META-INF/maven/.../pom.properties`. A JAR without that file, or a classes directory, is matched to the Maven module that built it (the `pom.xml` above its `target` directory). The artifact must be a dependency of the test module, as the Framework requires. A file outside any module's `target` directory, a second theme directory and an EAR fail with a message saying so.
+
 Each runtime accepts these inputs:
 
 | Input | Undertow 15 (Keycloak 15, WildFly-based) | Quarkus (Keycloak 19–26) |

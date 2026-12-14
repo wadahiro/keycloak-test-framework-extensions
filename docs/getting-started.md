@@ -8,7 +8,7 @@ The extensions do not depend on a server adapter. Pick one of two setups.
 
 **Older Keycloak (15.0.2 and 19–25).** Add exactly one adapter (below). It starts Keycloak in a child JVM from Maven-resolved libraries. It is opt-in: without it, nothing in this project targets an older server. It also brings `keycloak-test-framework-admin-compat`, which lets the Framework's admin client talk to those older servers ([details](admin-client-compat.md)).
 
-Snapshots (`@ResetKeycloakState`, `@InjectSnapshot`) work on the embedded server too ([details](snapshot.md)). One feature still needs an adapter: `ProviderFiles` (deploying provider JAR and theme files from disk). On the embedded server, use the Framework's own `dependency(groupId, artifactId)` for providers.
+Snapshots (`@ResetKeycloakState`, `@InjectSnapshot`) and `ProviderFiles` work on the embedded server too ([snapshot](snapshot.md), [custom SPIs](custom-spi-testing.md)). Without an adapter, `ProviderFiles` turns a theme directory into the theme folder option and a Maven-built JAR or classes directory into a `dependency(groupId, artifactId)` of the test module, which must therefore be a test dependency; files outside a Maven module's `target` directory, and EARs, need an adapter.
 
 The rest of this guide describes the adapter setup.
 

@@ -74,10 +74,119 @@ public final class ProviderFiles {
         for (String path : paths) {
             Objects.requireNonNull(path, "path");
             String absolute = Path.of(path).toAbsolutePath().normalize().toString();
-            resolve(absolute); // fail at configuration time, with the caller's stack
-            config.option(OPTION_PREFIX + String.format(Locale.ROOT, "%04d", next++), absolute);
+            List<ProviderFile> files = resolve(absolute); // fail at configuration time, with the caller's stack
+            if (runtimeAdapterPresent()) {
+                config.option(OPTION_PREFIX + String.format(Locale.ROOT, "%04d", next++), absolute);
+            } else {
+                for (ProviderFile file : files) translate(config, file);
+            }
         }
         return config;
+    }
+
+    /** Whether a runtime adapter, which deploys the files itself, is on the class path. */
+    static Boolean adapterOverride; // for tests
+
+    private static boolean runtimeAdapterPresent() {
+        if (adapterOverride != null) return adapterOverride;
+        for (String server : new String[] {"io.github.wadahiro.keycloak.testframework.quarkus.QuarkusProcessServer",
+                "io.github.wadahiro.keycloak.testframework.undertow.UndertowProcessServer"}) {
+            try {
+                Class.forName(server, false, ProviderFiles.class.getClassLoader());
+                return true;
+            } catch (ClassNotFoundException absent) {
+                // try the next adapter
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Without an adapter the Framework's own server has no route for files: it deploys a provider only as a Maven
+     * dependency of the test module and reads themes from a folder option. A theme directory becomes that option; a JAR
+     * becomes the dependency named by its {@code META-INF/maven/.../pom.properties}. A JAR without that file, or a
+     * classes directory, is matched to the Maven module that built it: the {@code pom.xml} above its {@code target}
+     * directory.
+     */
+    private static void translate(KeycloakServerConfigBuilder config, ProviderFile file) {
+        Path path = file.path();
+        if (file.kind() == Kind.EAR) {
+            throw new IllegalArgumentException(path + " is an EAR, which only the Keycloak 15 runtime adapter (keycloak-test-framework-undertow) deploys");
+        }
+        if (file.kind() == Kind.DIRECTORY && Files.isDirectory(path.resolve("theme"))) {
+            if (options(config).containsKey("spi-theme--folder--dir")) {
+                throw new IllegalArgumentException("Only one theme directory is supported without a runtime adapter; " + path + " is a second one");
+            }
+            config.option("spi-theme--folder--dir", path.resolve("theme").toString());
+            return;
+        }
+        String[] coordinates = file.kind() == Kind.JAR ? mavenCoordinates(path) : null;
+        if (coordinates == null) coordinates = modulePomCoordinates(path);
+        if (coordinates == null) {
+            throw new IllegalArgumentException(path + " cannot be deployed without a runtime adapter: the Framework's server "
+                    + "deploys a provider only as a Maven dependency of the test module (config.dependency(groupId, artifactId)). "
+                    + "Use that, or add keycloak-test-framework-quarkus or -undertow.");
+        }
+        config.dependency(coordinates[0], coordinates[1]);
+    }
+
+    /** The coordinates of the Maven module whose {@code target} directory holds the path, or {@code null}. */
+    private static String[] modulePomCoordinates(Path path) {
+        for (Path dir = path.getParent(); dir != null; dir = dir.getParent()) {
+            if (dir.getFileName() != null && dir.getFileName().toString().equals("target") && dir.getParent() != null) {
+                Path pom = dir.getParent().resolve("pom.xml");
+                return Files.isRegularFile(pom) ? pomCoordinates(pom) : null;
+            }
+        }
+        return null;
+    }
+
+    /** groupId (or the parent's) and artifactId of a pom.xml. */
+    private static String[] pomCoordinates(Path pom) {
+        try {
+            var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            org.w3c.dom.Element project = factory.newDocumentBuilder().parse(pom.toFile()).getDocumentElement();
+            String group = childText(project, "groupId"), artifact = childText(project, "artifactId");
+            if (group == null) {
+                org.w3c.dom.Node parent = child(project, "parent");
+                if (parent instanceof org.w3c.dom.Element element) group = childText(element, "groupId");
+            }
+            return group == null || artifact == null ? null : new String[] {group, artifact};
+        } catch (Exception failure) {
+            return null;
+        }
+    }
+
+    private static org.w3c.dom.Node child(org.w3c.dom.Element parent, String name) {
+        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof org.w3c.dom.Element e && e.getTagName().equals(name)) return n;
+        }
+        return null;
+    }
+
+    private static String childText(org.w3c.dom.Element parent, String name) {
+        org.w3c.dom.Node n = child(parent, name);
+        return n == null ? null : n.getTextContent().trim();
+    }
+
+    /** The groupId and artifactId recorded in a JAR built by Maven, or {@code null}. */
+    private static String[] mavenCoordinates(Path jar) {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+            var entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                var entry = entries.nextElement();
+                if (entry.getName().startsWith("META-INF/maven/") && entry.getName().endsWith("/pom.properties")) {
+                    java.util.Properties properties = new java.util.Properties();
+                    try (var in = zip.getInputStream(entry)) { properties.load(in); }
+                    String group = properties.getProperty("groupId"), artifact = properties.getProperty("artifactId");
+                    if (group != null && artifact != null) return new String[] {group, artifact};
+                }
+            }
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot read " + jar, failure);
+        }
+        return null;
     }
 
     /** Adds provider files to the server configuration; see {@link #add(KeycloakServerConfigBuilder, String...)}. */
@@ -147,6 +256,8 @@ public final class ProviderFiles {
     }
 
     @SuppressWarnings("unchecked")
+    static Map<String, String> optionsOf(KeycloakServerConfigBuilder config) { return options(config); }
+
     private static Map<String, String> options(KeycloakServerConfigBuilder config) {
         try {
             Field field = KeycloakServerConfigBuilder.class.getDeclaredField("options");

@@ -31,7 +31,6 @@
         <module>extension-proxy</module>
         <module>examples/java11-unit-tests</module>
         <module>runtime-classpath-maven-plugin</module>
-        <module>framework-integration-tests</module>
     </modules>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -265,6 +264,15 @@
                 <kc.test.runtime.version>${tested.keycloak.version}</kc.test.runtime.version>
                 <tested.server.java>25</tested.server.java>
             </properties>
+        </profile>
+        <profile>
+            <!-- The extensions on the Framework's embedded server, no adapter. Active unless another profile is chosen. -->
+            <id>framework-embedded</id>
+            <activation><activeByDefault>true</activeByDefault></activation>
+            <modules>
+                <module>quarkus-spi-fixture</module>
+                <module>framework-integration-tests</module>
+            </modules>
         </profile>
         <profile>
             <id>all-runtimes</id>

@@ -15,6 +15,45 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProviderFilesTest {
     @TempDir Path dir;
 
+    @org.junit.jupiter.api.BeforeEach void asWithAnAdapter() { ProviderFiles.adapterOverride = true; }
+    @org.junit.jupiter.api.AfterEach void reset() { ProviderFiles.adapterOverride = null; }
+
+    @Test void withoutAnAdapterAThemeDirectoryBecomesTheThemeFolderOption() throws Exception {
+        ProviderFiles.adapterOverride = false;
+        Path theme = Files.createDirectories(dir.resolve("my-theme/theme/x/login"));
+        KeycloakServerConfigBuilder config = KeycloakServerConfigBuilder.startDev();
+        ProviderFiles.add(config, theme.getParent().getParent().getParent());
+        assertEquals(dir.resolve("my-theme/theme").toString(), ProviderFiles.optionsOf(config).get("spi-theme--folder--dir"));
+        assertTrue(ProviderFiles.optionsOf(config).keySet().stream().noneMatch(ProviderFiles::isOption));
+    }
+
+    @Test void withoutAnAdapterAFileInAModulesTargetDirectoryIsMatchedToThatModule() throws Exception {
+        ProviderFiles.adapterOverride = false;
+        Files.writeString(dir.resolve("pom.xml"), "<project><parent><groupId>com.example</groupId></parent><artifactId>prov</artifactId></project>");
+        Path classes = Files.createDirectories(dir.resolve("target/classes"));
+        Path bare = dir.resolve("target/prov.jar");
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(bare))) { /* empty */ }
+        ProviderFiles.add(KeycloakServerConfigBuilder.startDev(), classes, bare); // must not throw
+    }
+
+    @Test void withoutAnAdapterAJarBecomesADependencyAndOthersFailClearly() throws Exception {
+        ProviderFiles.adapterOverride = false;
+        Path jar = dir.resolve("p.jar");
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("META-INF/maven/com.example/prov/pom.properties"));
+            out.write("groupId=com.example\nartifactId=prov\n".getBytes());
+            out.closeEntry();
+        }
+        KeycloakServerConfigBuilder config = KeycloakServerConfigBuilder.startDev();
+        ProviderFiles.add(config, jar);
+        assertTrue(ProviderFiles.optionsOf(config).keySet().stream().noneMatch(ProviderFiles::isOption));
+        Path bare = dir.resolve("bare.jar");
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(bare))) { /* empty */ }
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> ProviderFiles.add(KeycloakServerConfigBuilder.startDev(), bare));
+        assertTrue(failure.getMessage().contains("runtime adapter"), failure.getMessage());
+    }
+
     @Test void keepsFilesInTheOrderTheyWereAdded() throws Exception {
         Path b = Files.createFile(dir.resolve("b-provider.jar"));
         Path a = Files.createFile(dir.resolve("a-provider.jar"));

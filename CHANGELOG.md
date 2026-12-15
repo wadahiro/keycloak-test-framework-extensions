@@ -1,3 +1,33 @@
+## [0.8.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.7.0...v0.8.0) (2026-12-15)
+
+### ⚠ BREAKING CHANGES
+
+* **playwright:** InteractiveAuthenticationFlow.browser() returns a
+BrowserSession instead of a ManagedWebDriver. Replace flow.browser()
+with flow.browser().unwrap(ManagedWebDriver.class) where Selenium code
+or the Framework's page objects need the driver, and driver() calls
+with unwrap(WebDriver.class). OidcAuthorizationResult gains state,
+error and errorDescription. @InjectSamlClient no longer starts a
+Selenium browser by default and keycloak-test-framework-saml depends on
+keycloak-test-framework-playwright; add browser = BrowserEngine.SELENIUM
+to a test that logs in with Selenium.
+
+### Features
+
+* **admin:** send older Keycloak servers only the fields they know ([6c170fc](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/6c170fcce68ca43216c3dfa8b0803f07b9dfe5bb))
+* **diagnostics:** keep the evidence of a failed test as a CI artifact ([7e66b46](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/7e66b4626e97567f6c702fec7b69d5a0f169aff3))
+* **mail:** add an inbox API and snapshot support for mail flows ([28fefd9](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/28fefd9edc0adcd6c0919d9ba99021679f6896b5))
+* **playwright:** add Playwright sessions and an engine-neutral browser session ([5fdb225](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/5fdb22594eadcd0be829a413a7bc2d4a6f4e8fa5))
+* **providers:** deploy provider files on the Framework's embedded server ([549e89f](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/549e89fda0fe50af258024629292729611734fac))
+* **quarkus:** include the server log's last lines when the process does not start ([bd0282b](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/bd0282b0b6ac7ed0784cf92de6541c6448faf691))
+* **snapshot:** hold requests and scheduled tasks during a restore on the embedded server ([0834ec7](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/0834ec79b5ee51a226894da3ef40cfae3b8f7d23))
+* **snapshot:** reset Keycloak state on the Framework's embedded server ([6580022](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/658002207bb447ee5bf5333c4810d0d01d3cc9d0))
+* **visual:** add screenshot baselines for theme regression tests ([e71b00f](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/e71b00f53b5e3ec3613fc6b559fce7934e0eec92))
+
+### Bug Fixes
+
+* **undertow:** serve the embedded Keycloak 15 at localhost ([7b01365](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/7b013656119ffbc74a989ee2c3349abc60a77438))
+
 ## [0.7.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.6.0...v0.7.0) (2026-12-03)
 
 ### Features

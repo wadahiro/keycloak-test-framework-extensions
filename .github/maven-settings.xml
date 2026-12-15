@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Used by CI only (copied to ~/.m2/settings.xml). The GitHub runners get HTTP 429 from Maven Central when many jobs
+  download at once; Google's read-only mirror of Central has no such limit. It serves the same artifacts, so the
+  build and the Framework's embedded server (which reads this file too) resolve them from there.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+  <mirrors>
+    <mirror>
+      <id>central-mirror</id>
+      <name>Google mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

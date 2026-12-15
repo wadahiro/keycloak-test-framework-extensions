@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: |
             **/pom.xml
             .github/maven-cache-key
+      - name: Resolve Maven Central through its mirror
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
       - name: Resolve dependencies for every Keycloak profile
         if: steps.setup-java.outputs.cache-hit != 'true'
         shell: bash
@@ -117,6 +119,8 @@ jobs:
           cache-dependency-path: |
             **/pom.xml
             .github/maven-cache-key
+      - name: Resolve Maven Central through its mirror
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -148,6 +152,8 @@ jobs:
           cache-dependency-path: |
             **/pom.xml
             .github/maven-cache-key
+      - name: Resolve Maven Central through its mirror
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright

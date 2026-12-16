@@ -65,9 +65,7 @@ public class QuarkusServer {
         setKeycloakHome(home);
         CuratedApplication curated = builder.build().bootstrap();
         AugmentAction augmentor = curated.createAugmentor();
-        if (versionMajor >= 26 && !initSys26(kcArgs)) {
-            throw new IllegalStateException("Keycloak CLI did not prepare the start-dev runtime");
-        }
+        prepareCli(System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.2"), kcArgs);
         StartupAction startupAction = augmentor.createInitialRuntimeApplication();
         RunningQuarkusApplication application = startupAction.runMainClass(kcArgs);
         QuarkusRequestGate requestGate = new QuarkusRequestGate();
@@ -249,6 +247,25 @@ public class QuarkusServer {
         } catch (NoSuchMethodException oldKeycloak) {
             // Keycloak 20 reads kc.home.dir directly and has no setter yet.
         }
+    }
+
+    /**
+     * Prepares Keycloak's CLI the way Keycloak's own test launcher (keycloak-junit5, {@code org.keycloak.Keycloak}) does for
+     * each release: 26.8 runs the CLI once with a no-op build, 26.4 marks the configuration as built, and 26.0 only hands
+     * the arguments over.
+     */
+    private static void prepareCli(String version, String... args) throws Exception {
+        String[] parts = version.split("[.]");
+        int major = Integer.parseInt(parts[0]);
+        int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+        if (major < 26) return;
+        if (major > 26 || minor >= 8) {
+            if (!initSys26(args)) throw new IllegalStateException("Keycloak CLI did not prepare the start-dev runtime");
+            return;
+        }
+        if (minor >= 4) System.setProperty("kc.config.built", "true");
+        Class.forName("org.keycloak.quarkus.runtime.configuration.ConfigArgsConfigSource")
+                .getMethod("setCliArgs", String[].class).invoke(null, (Object) args);
     }
 
     private static boolean initSys26(String... args) throws Exception {

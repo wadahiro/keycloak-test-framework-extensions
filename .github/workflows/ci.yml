@@ -38,7 +38,7 @@ jobs:
         run: |
           # The Java 11 modules name these JDKs for their compiler; for priming, any JDK that compiles them will do.
           export JAVA11_HOME="$JAVA_HOME" KEYCLOAK_JAVA_HOME="$JAVA_HOME"
-          for profile in undertow15 keycloak19 keycloak20 keycloak21-0 keycloak21 keycloak22 keycloak23 keycloak24 keycloak25 keycloak26; do
+          for profile in undertow15 keycloak19 keycloak20 keycloak21-0 keycloak21 keycloak22 keycloak23 keycloak24 keycloak25 keycloak26-0 keycloak26-4 keycloak26; do
             echo "Priming Maven cache for $profile"
             mvn -B -P"$profile" dependency:go-offline dependency:resolve-plugins
             # go-offline does not download the jars of provided-scope dependencies (the snapshot-timer module compiles
@@ -97,6 +97,12 @@ jobs:
           - keycloak: '25.0.6'
             server_java: '21'
             profile: 'keycloak25'
+          - keycloak: '26.0.8'
+            server_java: '21'
+            profile: 'keycloak26-0'
+          - keycloak: '26.4.7'
+            server_java: '21'
+            profile: 'keycloak26-4'
           - keycloak: '26.8.2'
             server_java: '25'
             profile: 'keycloak26'

@@ -19,7 +19,7 @@ Preserve the application's current Java target and unit-test runtime.
 
 This extension uses an unmodified modern Keycloak Test Framework in the runner JVM.
 It starts server runtimes in separate processes through the selected adapter: Undertow for Keycloak 15.0.2, and the official Quarkus bootstrap for Keycloak 20–26.
-Supported server runtimes are Keycloak 15.0.2 on Java 11; 20.0.5, 21.0.2, 21.1.2, 22.0.5, 23.0.7 and 24.0.5 on Java 17; 25.0.6 on Java 21; and 26.8.2 on Java 25.
+Supported server runtimes are Keycloak 15.0.2 on Java 11; 19.0.2, 20.0.5, 21.0.2, 21.1.2, 22.0.5, 23.0.7 and 24.0.5 on Java 17; 25.0.6, 26.0.8 and 26.4.7 on Java 21; and 26.8.2 on Java 25.
 JDK 25 is the preferred runner; the extension bytecode targets Java 21.
 Do not describe this as same-JVM embedded execution.
 

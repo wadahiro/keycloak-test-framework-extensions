@@ -270,6 +270,38 @@
             </properties>
         </profile>
         <profile>
+            <id>keycloak26-0</id>
+            <modules>
+                <module>runtime-quarkus</module>
+                <module>runtime-quarkus/26.0</module>
+                <module>quarkus-spi-fixture</module>
+                <module>quarkus-integration-tests</module>
+            </modules>
+            <properties>
+                <unit.java.home>${env.JAVA11_HOME}</unit.java.home>
+                <tested.keycloak.version>26.0.8</tested.keycloak.version>
+                <kc.test.runtime.version>${tested.keycloak.version}</kc.test.runtime.version>
+                <tested.server.java>21</tested.server.java>
+                <quarkus.spi.fixture.artifact>quarkus-spi-fixture</quarkus.spi.fixture.artifact>
+            </properties>
+        </profile>
+        <profile>
+            <id>keycloak26-4</id>
+            <modules>
+                <module>runtime-quarkus</module>
+                <module>runtime-quarkus/26.4</module>
+                <module>quarkus-spi-fixture</module>
+                <module>quarkus-integration-tests</module>
+            </modules>
+            <properties>
+                <unit.java.home>${env.JAVA11_HOME}</unit.java.home>
+                <tested.keycloak.version>26.4.7</tested.keycloak.version>
+                <kc.test.runtime.version>${tested.keycloak.version}</kc.test.runtime.version>
+                <tested.server.java>21</tested.server.java>
+                <quarkus.spi.fixture.artifact>quarkus-spi-fixture</quarkus.spi.fixture.artifact>
+            </properties>
+        </profile>
+        <profile>
             <id>keycloak26</id>
             <modules>
                 <module>runtime-quarkus</module>
@@ -307,6 +339,8 @@
                 <module>runtime-quarkus/23</module>
                 <module>runtime-quarkus/24</module>
                 <module>runtime-quarkus/25</module>
+                <module>runtime-quarkus/26.0</module>
+                <module>runtime-quarkus/26.4</module>
                 <module>runtime-quarkus/26</module>
             </modules>
         </profile>

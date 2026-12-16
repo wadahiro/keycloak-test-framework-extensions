@@ -57,7 +57,7 @@ public final class QuarkusProcessServer implements KeycloakServer {
             Path javaHome = configuredJavaHome();
             RuntimeDescriptor runtime = RuntimeDescriptor.select(null);
             String keycloakVersion = runtime.version();
-            int serverJava = requiredJava(keycloakVersion);
+            int serverJava = requiredJava(runtime);
             verifyServerJava(javaHome, serverJava, keycloakVersion);
             // The official Keycloak test framework builds callback URLs with its standard ports
             // (8080/8443). Keep Keycloak 19 on those ports so browser based broker and SAML
@@ -78,8 +78,12 @@ public final class QuarkusProcessServer implements KeycloakServer {
                     setDefaultOption(builder, "hostname-url", (tlsEnabled ? "https://localhost:8443" : "http://localhost:8080"));
                 }
             }
+            // Keycloak 26.8's CLI accepts the timer provider as an option; the CLI of earlier 26.x releases rejects it
+            // as unknown, so those read it from the environment of the child process instead.
+            boolean timerProviderByEnvironment = false;
             if (quarkusMajor >= 26) {
-                setDefaultOption(builder, "spi-timer--provider", "snapshot-barrier");
+                if (timerProviderIsCliOption(keycloakVersion)) setDefaultOption(builder, "spi-timer--provider", "snapshot-barrier");
+                else timerProviderByEnvironment = true;
             }
             mapProxyHeaders(builder, quarkusMajor);
             builder.option("http-port", Integer.toString(httpPort));
@@ -99,6 +103,9 @@ public final class QuarkusProcessServer implements KeycloakServer {
                     "-cp", runtimeClasspath, "io.github.wadahiro.keycloak.testframework.quarkus.QuarkusServer"));
             command.addAll(keycloakArgs);
             ProcessBuilder builderProcess = new ProcessBuilder(command).redirectErrorStream(true);
+            // SPI options use "--" between SPI, provider and key from Keycloak 26.1; 26.0 still has a single "-".
+            if (timerProviderByEnvironment) builderProcess.environment().put(
+                    atLeast(keycloakVersion, 26, 1) ? "KC_SPI_TIMER__PROVIDER" : "KC_SPI_TIMER_PROVIDER", "snapshot-barrier");
             builderProcess.environment().put("KC_PORT", Integer.toString(port));
             builderProcess.environment().put("KCTF_HTTP_TEST_PORT", Integer.toString(httpPort));
             builderProcess.environment().put("KCTF_HTTPS_TEST_PORT", Integer.toString(httpsPort));
@@ -108,7 +115,7 @@ public final class QuarkusProcessServer implements KeycloakServer {
             builderProcess.environment().put("KCTF_SCHEME", tlsEnabled ? "https" : "http");
             builderProcess.environment().put("KCTF_KEYCLOAK_VERSION", keycloakVersion);
             builderProcess.environment().put("KCTF_HOME_DIR", runDirectory.resolve("home").toString());
-            if (serverJava < 25) {
+            if (quarkusMajor < 26) {
                 builderProcess.environment().put("KEYCLOAK_ADMIN", Config.getAdminUsername());
                 builderProcess.environment().put("KEYCLOAK_ADMIN_PASSWORD", Config.getAdminPassword());
             }
@@ -146,12 +153,14 @@ public final class QuarkusProcessServer implements KeycloakServer {
         // Provider files travel as reserved options; they are installed into providers/, not passed to Keycloak.
         List<String> args = ((List<String>) method.invoke(builder)).stream()
                 .filter(arg -> !arg.startsWith("--" + ProviderFiles.OPTION_PREFIX)).toList();
-        int major = Integer.parseInt(keycloakVersion.split("[.]", 2)[0]);
-        if (major >= 26) return args;
-        return args.stream().filter(arg -> !arg.startsWith("--bootstrap-admin-client-id=")
+        // The shutdown options exist in Keycloak 26.8; they are absent from 26.0.8 and 26.4.7. The temporary admin
+        // bootstrap options exist from 26.0.
+        if (atLeast(keycloakVersion, 26, 8)) return args;
+        boolean temporaryAdmin = atLeast(keycloakVersion, 26, 0);
+        return args.stream().filter(arg -> (temporaryAdmin || (!arg.startsWith("--bootstrap-admin-client-id=")
                 && !arg.startsWith("--bootstrap-admin-client-secret=")
                 && !arg.startsWith("--bootstrap-admin-username=")
-                && !arg.startsWith("--bootstrap-admin-password=")
+                && !arg.startsWith("--bootstrap-admin-password=")))
                 && !arg.startsWith("--shutdown-delay=") && !arg.startsWith("--shutdown-timeout=")).toList();
     }
 
@@ -334,13 +343,25 @@ public final class QuarkusProcessServer implements KeycloakServer {
         }
     }
 
-    private int requiredJava(String keycloakVersion) {
-        int major = Integer.parseInt(keycloakVersion.split("[.]", 2)[0]);
-        if (major >= 26) return 25;
-        if (major >= 25) return 21;
-        if (major >= 19) return 17;
-        throw new IllegalArgumentException("Quarkus bootstrap does not support Keycloak " + keycloakVersion
-                + "; Keycloak 15 is not a Quarkus distribution");
+    private static boolean timerProviderIsCliOption(String keycloakVersion) {
+        return atLeast(keycloakVersion, 26, 8);
+    }
+
+    static boolean atLeast(String keycloakVersion, int major, int minor) {
+        String[] parts = keycloakVersion.split("[.]");
+        int actualMajor = Integer.parseInt(parts[0]);
+        int actualMinor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+        return actualMajor > major || (actualMajor == major && actualMinor >= minor);
+    }
+
+    /** The JDK is declared by the selected runtime artifact: Keycloak 26.0 and 26.4 run on 21, 26.8 on 25. */
+    private int requiredJava(RuntimeDescriptor runtime) {
+        int major = Integer.parseInt(runtime.version().split("[.]", 2)[0]);
+        if (major < 19) {
+            throw new IllegalArgumentException("Quarkus bootstrap does not support Keycloak " + runtime.version()
+                    + "; Keycloak 15 is not a Quarkus distribution");
+        }
+        return runtime.javaFeature();
     }
 
     private static void verifyRuntimeClasspath(String classpath) {

@@ -22,7 +22,7 @@ The extensions BOM also imports the Keycloak Test Framework BOM, so the extensio
 | Keycloak | Server JDK | Extension artifact | Runtime artifact |
 | --- | --- | --- | --- |
 | 15.0.2 | 11 | `keycloak-test-framework-undertow` | `keycloak-test-runtime-undertow15` |
-| 19.0.2, 20.0.5, 21.1.2, 22.0.5, 23.0.7, 24.0.5 | 17 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus<major>` |
+| 19.0.2, 20.0.5, 21.0.2, 21.1.2, 22.0.5, 23.0.7, 24.0.5 | 17 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus<major>` (`keycloak-test-runtime-quarkus21-0` for 21.0.2) |
 | 25.0.6 | 21 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus25` |
 | 26.8.2 | 25 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus26` |
 

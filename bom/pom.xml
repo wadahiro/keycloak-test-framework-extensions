@@ -127,6 +127,11 @@
             </dependency>
             <dependency>
                 <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+                <artifactId>keycloak-test-runtime-quarkus21-0</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.wadahiro.keycloak.testframework</groupId>
                 <artifactId>keycloak-test-runtime-quarkus21</artifactId>
                 <version>${project.version}</version>
             </dependency>

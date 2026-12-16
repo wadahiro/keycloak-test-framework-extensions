@@ -38,12 +38,12 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
-        <framework.version>26.8.2</framework.version>
+        <framework.version>26.8.3</framework.version>
         <playwright.version>1.65.2</playwright.version>
         <axe.version>4.11.0</axe.version>
         <keycloak.java.home>${env.KEYCLOAK_JAVA_HOME}</keycloak.java.home>
         <unit.java.home>${keycloak.java.home}</unit.java.home>
-        <tested.keycloak.version>26.8.2</tested.keycloak.version>
+        <tested.keycloak.version>26.8.3</tested.keycloak.version>
         <tested.server.java>25</tested.server.java>
         <quarkus.spi.fixture.artifact>quarkus-spi-fixture</quarkus.spi.fixture.artifact>
         <unboundid.version>7.0.5</unboundid.version>
@@ -151,7 +151,7 @@
             </modules>
             <properties>
                 <unit.java.home>${env.JAVA11_HOME}</unit.java.home>
-                <tested.keycloak.version>19.0.2</tested.keycloak.version>
+                <tested.keycloak.version>19.0.3</tested.keycloak.version>
                 <kc.test.runtime.version>${tested.keycloak.version}</kc.test.runtime.version>
                 <tested.server.java>17</tested.server.java>
                 <quarkus.spi.fixture.artifact>quarkus-spi-fixture-legacy</quarkus.spi.fixture.artifact>
@@ -311,7 +311,7 @@
             </modules>
             <properties>
                 <unit.java.home>${env.JAVA11_HOME}</unit.java.home>
-                <tested.keycloak.version>26.8.2</tested.keycloak.version>
+                <tested.keycloak.version>26.8.3</tested.keycloak.version>
                 <kc.test.runtime.version>${tested.keycloak.version}</kc.test.runtime.version>
                 <tested.server.java>25</tested.server.java>
             </properties>

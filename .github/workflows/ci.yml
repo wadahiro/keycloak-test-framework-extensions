@@ -73,7 +73,7 @@ jobs:
           - keycloak: '15.0.2'
             server_java: '11'
             profile: 'undertow15'
-          - keycloak: '19.0.2'
+          - keycloak: '19.0.3'
             server_java: '17'
             profile: 'keycloak19'
           - keycloak: '20.0.5'
@@ -103,7 +103,7 @@ jobs:
           - keycloak: '26.4.7'
             server_java: '21'
             profile: 'keycloak26-4'
-          - keycloak: '26.8.2'
+          - keycloak: '26.8.3'
             server_java: '25'
             profile: 'keycloak26'
     steps:

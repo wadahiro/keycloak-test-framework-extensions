@@ -41,7 +41,7 @@ public class QuarkusServer {
         System.setProperty("quarkus.arc.unremovable-types", "io.vertx.ext.web.Router");
         System.setProperty("java.util.concurrent.ForkJoinPool.common.threadFactory", "io.quarkus.bootstrap.forkjoin.QuarkusForkJoinWorkerThreadFactory");
         String port = System.getenv().getOrDefault("KC_PORT", "18080");
-        int versionMajor = Integer.parseInt(System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.2").split("[.]", 2)[0]);
+        int versionMajor = Integer.parseInt(System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.3").split("[.]", 2)[0]);
         Path home = Path.of(System.getenv().getOrDefault("KCTF_HOME_DIR",
                 Path.of(System.getProperty("java.io.tmpdir"), "kc-quarkus-test-home").toString()));
         Files.createDirectories(home);
@@ -65,7 +65,7 @@ public class QuarkusServer {
         setKeycloakHome(home);
         CuratedApplication curated = builder.build().bootstrap();
         AugmentAction augmentor = curated.createAugmentor();
-        prepareCli(System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.2"), kcArgs);
+        prepareCli(System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.3"), kcArgs);
         StartupAction startupAction = augmentor.createInitialRuntimeApplication();
         RunningQuarkusApplication application = startupAction.runMainClass(kcArgs);
         QuarkusRequestGate requestGate = new QuarkusRequestGate();
@@ -151,7 +151,7 @@ public class QuarkusServer {
     }
 
     private static ApplicationModel resolveApplicationModel() throws Exception {
-        String version = System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.2");
+        String version = System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.3");
         Path moduleDir = Files.createTempDirectory("kc-quarkus-test-runtime-");
         Path classesDir = Files.createDirectories(moduleDir.resolve("target/classes"));
         Path resourcesDir = Files.createDirectories(moduleDir.resolve("target/resources"));

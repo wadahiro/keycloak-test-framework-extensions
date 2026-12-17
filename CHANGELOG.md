@@ -1,3 +1,13 @@
+## [0.10.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.9.0...v0.10.0) (2026-12-17)
+
+### Features
+
+* **plugin:** let projects select another Keycloak patch version ([aac6c4c](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/aac6c4c79db271256f26146c46a7785f4244f1f7))
+
+### Bug Fixes
+
+* **runtime:** align the Keycloak 21.0 Quarkus bootstrap with Keycloak's own version ([7e79878](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/7e79878eb86f7235c8bafea461314b66bd77cf9e))
+
 ## [0.9.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.8.0...v0.9.0) (2026-12-16)
 
 ### Features

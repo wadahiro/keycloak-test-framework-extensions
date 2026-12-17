@@ -44,3 +44,28 @@ Set the JUnit launch JRE independently from `KEYCLOAK_JAVA_HOME`, which selects 
 
 Use one runtime artifact per integration-test module.
 A missing descriptor fails with a message pointing to the Maven plugin setup.
+
+## Using another patch version
+
+Each runtime artifact is tested with the latest Keycloak patch of its series, for example `keycloak-test-runtime-quarkus21-0` with 21.0.2.
+To test against the exact patch you run in production, set `keycloakVersion` in the plugin configuration of your own `pom.xml`, so the choice is versioned in git with your project:
+
+```xml
+<plugin>
+    <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+    <artifactId>keycloak-test-runtime-maven-plugin</artifactId>
+    <version>${keycloak-test-framework-extensions.version}</version>
+    <configuration>
+        <keycloakVersion>21.0.1</keycloakVersion>
+    </configuration>
+    <!-- executions and the runtime dependency as above -->
+</plugin>
+```
+
+The plugin then resolves Keycloak and Quarkus at that version, using Keycloak's own dependency management, so Quarkus matches that release.
+The version must be a plain `major.minor.patch` and must belong to the same series as the runtime artifact; `26.6.0` is rejected by the 26.4 runtime.
+The build logs a warning whenever the version differs from the tested one, and the Quarkus extension repeats it once when the server starts.
+
+Only the tested patch version is verified by this project's CI. Other patch versions of a supported series are used at your own risk.
+Pass `-Dkc.test.runtime.version=<version>` in CI to make the build fail if the selected version is not the one you expect.
+The goal must run in the `package` phase or later when the runtime artifact comes from the same reactor build.

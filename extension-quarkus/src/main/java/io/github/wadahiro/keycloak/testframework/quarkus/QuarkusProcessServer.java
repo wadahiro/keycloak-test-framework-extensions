@@ -57,6 +57,7 @@ public final class QuarkusProcessServer implements KeycloakServer {
             Path javaHome = configuredJavaHome();
             RuntimeDescriptor runtime = RuntimeDescriptor.select(null);
             String keycloakVersion = runtime.version();
+            warnOnce(runtime.untestedVersionWarning());
             int serverJava = requiredJava(runtime);
             verifyServerJava(javaHome, serverJava, keycloakVersion);
             // The official Keycloak test framework builds callback URLs with its standard ports
@@ -355,6 +356,14 @@ public final class QuarkusProcessServer implements KeycloakServer {
     }
 
     /** The JDK is declared by the selected runtime artifact: Keycloak 26.0 and 26.4 run on 21, 26.8 on 25. */
+    private static final java.util.concurrent.atomic.AtomicBoolean UNTESTED_VERSION_WARNED = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static void warnOnce(String warning) {
+        if (warning != null && UNTESTED_VERSION_WARNED.compareAndSet(false, true)) {
+            System.getLogger(QuarkusProcessServer.class.getName()).log(System.Logger.Level.WARNING, warning);
+        }
+    }
+
     private int requiredJava(RuntimeDescriptor runtime) {
         int major = Integer.parseInt(runtime.version().split("[.]", 2)[0]);
         if (major < 19) {

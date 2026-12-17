@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-runtime-quarkus-parent</artifactId><version>0.10.0</version><relativePath>../pom.xml</relativePath></parent>
+  <artifactId>keycloak-test-runtime-quarkus26-0</artifactId>
+  <properties><runtime.version>26.0.8</runtime.version><quarkus.bootstrap.version>3.15.1</quarkus.bootstrap.version><runtime.java>21</runtime.java></properties>
+  <!-- Without the Quarkus BOM, Maven's nearest-wins mediation mixes smallrye-common 2.2.0, 2.12.0 and 2.13.x and the
+       config mapping fails with NoSuchMethodError. Align every Quarkus library with the Quarkus release Keycloak 26.0 is built on. -->
+  <dependencyManagement><dependencies>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-bom</artifactId><version>${quarkus.bootstrap.version}</version><type>pom</type><scope>import</scope></dependency>
+  </dependencies></dependencyManagement>
+  <build><resources><resource><directory>src/main/resources</directory></resource></resources><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><configuration><archive><manifestEntries><Main-Class>io.github.wadahiro.keycloak.testframework.quarkus.QuarkusServer</Main-Class></manifestEntries></archive></configuration></plugin></plugins></build>
+</project>

@@ -1,6 +1,8 @@
 package io.github.wadahiro.keycloak.testframework.quarkus;
 
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.nio.file.StandardCopyOption;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -80,6 +82,10 @@ public class QuarkusServer {
             for (String line; (line = input.readLine()) != null;) {
                 if ("STOP".equals(line)) break;
                 String[] fields = line.split(" ", -1);
+                if (fields.length == 3 && (fields[0].equals("TIME_OFFSET") || fields[0].equals("RUN_TASK"))) {
+                    timeCommand(snapshot, fields[0], fields[1], fields[2]);
+                    continue;
+                }
                 if (fields.length != 2) throw new IllegalArgumentException("Invalid control command: " + line);
                 try {
                     switch (fields[0]) {
@@ -105,6 +111,20 @@ public class QuarkusServer {
             resolver.releaseConfig(resolver.getConfig());
             curated.close();
         }
+    }
+
+    /** Unlike a failed snapshot operation, a failed time command leaves the server usable and only fails the test. */
+    private static void timeCommand(SnapshotControl control, String operation, String id, String argument) {
+        try {
+            if (operation.equals("TIME_OFFSET")) control.setTimeOffset(Integer.parseInt(argument));
+            else control.runScheduledTask(new String(Base64.getDecoder().decode(argument), StandardCharsets.UTF_8));
+            System.out.println("KCTF_CONTROL OK " + operation + " " + id);
+        } catch (Throwable failure) {
+            failure.printStackTrace(System.err);
+            System.out.println("KCTF_CONTROL FAILED " + operation + " " + id + " "
+                    + Base64.getEncoder().encodeToString(String.valueOf(failure.getMessage()).getBytes(StandardCharsets.UTF_8)));
+        }
+        System.out.flush();
     }
 
     private static final String GATE_PACKAGE = "io/github/wadahiro/keycloak/testframework/snapshot/timer";

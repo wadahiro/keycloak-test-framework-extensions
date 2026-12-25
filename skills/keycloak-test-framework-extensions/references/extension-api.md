@@ -3,7 +3,13 @@
 Install the required modules locally until artifacts are published:
 
 ```sh
-mvn -pl runtime-classpath-maven-plugin,extension-quarkus,extension-snapshot,extension-saml,extension-broker,extension-ldap,extension-mail,extension-proxy,runtime-quarkus/26 -am install -DskipTests
+# Each runtime module belongs to a Maven profile, so select the profile of your Keycloak release with its module.
+mvn -Pkeycloak26 -pl runtime-classpath-maven-plugin,extension-quarkus,extension-snapshot,extension-saml,extension-broker,extension-ldap,extension-mail,extension-proxy,extension-server-time,runtime-quarkus,runtime-quarkus/26 -am install -DskipTests
+# Other releases replace keycloak26 and runtime-quarkus/26 with one of these pairs:
+#   keycloak19   runtime-quarkus/19      keycloak20   runtime-quarkus/20      keycloak21-0 runtime-quarkus/21.0
+#   keycloak21   runtime-quarkus/21      keycloak22   runtime-quarkus/22      keycloak23   runtime-quarkus/23
+#   keycloak24   runtime-quarkus/24      keycloak25   runtime-quarkus/25      keycloak26-0 runtime-quarkus/26.0
+#   keycloak26-4 runtime-quarkus/26.4
 # For the Keycloak 15.0.2 adapter and integration tests:
 mvn -Pundertow15 -pl undertow-integration-tests -am install -DskipTests
 ```
@@ -65,6 +71,8 @@ A provider factory with the same SPI and provider id as a built-in one replaces 
 Themes, theme resources and SPI definitions (`org.keycloak.provider.Spi`) in provider JARs are deployed with them; see `docs/custom-spi-testing.md`.
 Provider changes require a fresh server process.
 `spiOption` works on every Quarkus release. Choose a default provider with `option("spi-<spi>--provider", id)`; before Keycloak 26.3 the adapter rewrites the `--` separators to `-`.
+
+To move Keycloak's clock or run a scheduled task now, inject `@InjectServerTime ServerTime` (`set(Duration)`, `reset()`, `runScheduledTask(name)`) instead of deploying a provider for it; see `docs/server-time.md`.
 
 The Undertow 15 adapter consumes provider dependencies, provider files and `spiOption(spi, provider, key, value)` from `KeycloakServerConfigBuilder`; it writes each SPI option into the Keycloak 15 JSON configuration as `<spi>.<provider>.<key>` and rejects other server options or feature flags, which its fixed Keycloak 15 bootstrap cannot apply.
 The one exception is `proxy-headers=xforwarded`, which enables Undertow's proxy address forwarding (see below).

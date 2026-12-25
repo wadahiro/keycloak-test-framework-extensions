@@ -24,6 +24,7 @@
         </dependencies>
     </dependencyManagement>
     <dependencies>
+        <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-infinispan-clock</artifactId><version>${project.version}</version></dependency>
         <dependency>
             <groupId>log4j</groupId>
             <artifactId>log4j</artifactId>

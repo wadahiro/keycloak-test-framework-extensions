@@ -8,13 +8,14 @@ import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import io.github.wadahiro.keycloak.testframework.time.ServerTimeBackend;
 import io.github.wadahiro.keycloak.testframework.providers.ProviderFiles;
 import io.github.wadahiro.keycloak.testframework.providers.ProviderFiles.ProviderFile;
 import org.keycloak.testframework.config.Config;
 import org.keycloak.testframework.server.*;
 
 /** Maven-resolved server runtime runs in a child JVM, isolated from the test classpath. */
-public final class UndertowProcessServer implements KeycloakServer {
+public final class UndertowProcessServer implements KeycloakServer, ServerTimeBackend {
     private final BlockingQueue<String> replies = new LinkedBlockingQueue<>();
     private Process process;
     private BufferedWriter input;
@@ -228,6 +229,32 @@ public final class UndertowProcessServer implements KeycloakServer {
             stop();
             throw new IllegalStateException("H2 " + op + " failed; server stopped to prevent reuse of partial state. Logs: " + run, failure);
         }
+    }
+
+    @Override public void setTimeOffset(int seconds) { timeCommand("TIME_OFFSET", Integer.toString(seconds)); }
+
+    @Override public void runScheduledTask(String name) {
+        timeCommand("RUN_TASK", Base64.getEncoder().encodeToString(name.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** A rejected time command is reported to the test; only a broken control channel stops the server. */
+    private synchronized void timeCommand(String op, String argument) {
+        if (failed || !isRunning()) throw new IllegalStateException("Undertow server is unavailable; start a fresh test JVM. Logs: " + run);
+        String id = UUID.randomUUID().toString();
+        String reply;
+        try {
+            input.write(op + " " + id + " " + argument); input.newLine(); input.flush();
+            reply = receive(30);
+        } catch (Exception failure) {
+            failed = true;
+            stop();
+            throw new IllegalStateException(op + " failed; the control channel is broken. Logs: " + run, failure);
+        }
+        if (reply.equals("KCTF_CONTROL OK " + op + " " + id)) return;
+        String prefix = "KCTF_CONTROL FAILED " + op + " " + id + " ";
+        String reason = reply.startsWith(prefix)
+                ? new String(Base64.getDecoder().decode(reply.substring(prefix.length())), StandardCharsets.UTF_8) : reply;
+        throw new IllegalStateException("Undertow rejected " + op + ": " + reason + "; logs: " + run);
     }
 
     public synchronized long pid() { if (process == null) throw new IllegalStateException("Server has not started"); return process.pid(); }

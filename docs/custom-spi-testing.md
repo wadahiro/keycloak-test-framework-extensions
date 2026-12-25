@@ -135,6 +135,21 @@ Each dependency is one deployment named after its file name, so themes and theme
 Keycloak 15 reads SPI definitions only through its built-in provider manager, so the adapter adds the definitions a dependency registers in `META-INF/services/org.keycloak.provider.Spi` to it; a dependency can define its own SPI and its providers.
 If two deployments register the same SPI and provider id, the later deployment wins; see [ordering](#ordering) for which deployment is later.
 
+## Calling a provider's endpoint with a token
+
+A `RealmResourceProvider` that authenticates with `AppAuthManager.BearerTokenAuthenticator` accepts tokens of the realm it is called in.
+The injected admin client logs in to the `master` realm, so its token is rejected (401) on `/realms/<test realm>/<provider-id>/...`.
+Request a token in the test realm instead, for example with the client credentials grant of a client that has service accounts enabled, and send it with the Framework's `@InjectHttpClient HttpClient`:
+
+```java
+var get = new HttpGet(realm.getBaseUrl() + "/my-provider/resource");
+get.setHeader("Authorization", "Bearer " + serviceAccountToken);
+```
+
+## Time and scheduled tasks
+
+Use [`ServerTime`](server-time.md) to age tokens and other data, or to run a scheduled task now, without writing a provider of your own.
+
 ## Provider configuration
 
 Pass provider settings with the Framework's `spiOption(spi, provider, key, value)`:

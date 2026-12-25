@@ -15,9 +15,11 @@
     </licenses>
     <modules>
         <module>bom</module>
+        <module>infinispan-clock</module>
         <module>snapshot-control</module>
         <module>snapshot-timer</module>
         <module>extension-snapshot</module>
+        <module>extension-server-time</module>
         <module>extension-diagnostics</module>
         <module>extension-admin-compat</module>
         <module>extension-provider-files</module>

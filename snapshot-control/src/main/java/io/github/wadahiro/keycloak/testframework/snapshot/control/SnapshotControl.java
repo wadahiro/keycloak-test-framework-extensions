@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import io.github.wadahiro.keycloak.testframework.infinispan.InfinispanClock;
 
 
 /**
@@ -258,6 +259,53 @@ public final class SnapshotControl implements AutoCloseable {
         } catch (NoSuchMethodException olderKeycloak) {
             return invoke(provider, "getCache", name);
         }
+    }
+
+    /** Sets the offset of Keycloak's own clock, {@code org.keycloak.common.util.Time}, which Infinispan follows. */
+    public void setTimeOffset(int seconds) throws Exception {
+        requestGate.exclusive(() -> {
+            InfinispanClock.prepare(appClassLoader, sessionFactory(), seconds);
+            appClassLoader.loadClass("org.keycloak.common.util.Time").getMethod("setOffset", int.class).invoke(null, seconds);
+            return null;
+        });
+    }
+
+    /**
+     * Runs a task of Keycloak's timer now and schedules it again. The task takes the gate itself where the timer is gated,
+     * so this must not be called while holding the gate.
+     */
+    public void runScheduledTask(String name) throws Exception {
+        Class<?> timerClass = appClassLoader.loadClass("org.keycloak.timer.TimerProvider");
+        Class<?> taskClass = appClassLoader.loadClass("org.keycloak.timer.TimerProvider$TimerTaskContext");
+        Object session = invoke(sessionFactory(), "create");
+        try {
+            Object timer = invoke(session, "getProvider", timerClass);
+            // Methods are taken from the interfaces: a wrapping timer provider may be an anonymous class.
+            Object task = timerClass.getMethod("cancelTask", String.class).invoke(timer, name);
+            if (task == null) throw new IllegalArgumentException("No scheduled task named " + name);
+            Runnable runnable = (Runnable) taskClass.getMethod("getRunnable").invoke(task);
+            long interval = (Long) taskClass.getMethod("getIntervalMillis").invoke(task);
+            try {
+                runAndWait(runnable);
+            } finally {
+                timerClass.getMethod("schedule", Runnable.class, long.class, String.class).invoke(timer, runnable, interval, name);
+            }
+        } finally {
+            invoke(session, "close");
+        }
+    }
+
+    /** On its own thread, as the timer runs it: without the caller's Keycloak session or transaction. */
+    private void runAndWait(Runnable runnable) throws InterruptedException {
+        Throwable[] failure = new Throwable[1];
+        Thread thread = new Thread(runnable, "kctf-scheduled-task");
+        thread.setDaemon(true);
+        thread.setContextClassLoader(appClassLoader);
+        thread.setUncaughtExceptionHandler((ignored, thrown) -> failure[0] = thrown);
+        thread.start();
+        thread.join(25_000);
+        if (thread.isAlive()) throw new IllegalStateException("The task did not finish within 25 seconds");
+        if (failure[0] != null) throw new IllegalStateException("The task failed: " + failure[0], failure[0]);
     }
 
     private static Object invoke(Object target, String name, Object... args) throws Exception {

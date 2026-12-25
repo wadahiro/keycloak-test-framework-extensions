@@ -9,5 +9,5 @@
     <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-core</artifactId><scope>provided</scope></dependency>
     <dependency><groupId>jakarta.ws.rs</groupId><artifactId>jakarta.ws.rs-api</artifactId><scope>provided</scope></dependency><dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-admin-compat</artifactId><version>${project.version}</version></dependency>
-    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-provider-files</artifactId><version>${project.version}</version></dependency></dependencies>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-provider-files</artifactId><version>${project.version}</version></dependency><dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-server-time</artifactId><version>${project.version}</version></dependency></dependencies>
 </project>

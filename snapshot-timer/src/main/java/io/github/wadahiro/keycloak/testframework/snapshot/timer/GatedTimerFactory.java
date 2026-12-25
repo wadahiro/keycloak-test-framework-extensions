@@ -22,18 +22,31 @@ public final class GatedTimerFactory implements TimerProviderFactory {
     @Override public String getId() { return "snapshot-barrier"; }
     @Override public void close() { delegate.close(); }
 
+    /** A task that is scheduled again, after being run on demand, keeps the one wrapper it already has. */
+    private static Runnable gated(Runnable task) {
+        return task instanceof Gated ? task : new Gated(task);
+    }
+
+    private static final class Gated implements Runnable {
+        private final Runnable task;
+
+        private Gated(Runnable task) { this.task = task; }
+
+        @Override public void run() { RequestGate.read(task); }
+    }
+
     @Override
     public TimerProvider create(KeycloakSession session) {
         TimerProvider timer = delegate.create(session);
         return new TimerProvider() {
             @Override public void schedule(Runnable task, long interval, String name) {
-                timer.schedule(() -> RequestGate.read(task), interval, name);
+                timer.schedule(gated(task), interval, name);
             }
 
             public void schedule(Runnable task, long delay, long interval, String name) {
                 try {
                     timer.getClass().getMethod("schedule", Runnable.class, long.class, long.class, String.class)
-                            .invoke(timer, (Runnable) () -> RequestGate.read(task), delay, interval, name);
+                            .invoke(timer, gated(task), delay, interval, name);
                 } catch (NoSuchMethodException olderKeycloak) {
                     schedule(task, interval, name);
                 } catch (IllegalAccessException | InvocationTargetException failure) {

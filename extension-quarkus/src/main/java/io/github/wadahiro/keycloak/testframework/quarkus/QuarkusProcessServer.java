@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -30,6 +31,7 @@ import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.core.Response;
 
 import io.github.wadahiro.keycloak.testframework.providers.ProviderFiles;
+import io.github.wadahiro.keycloak.testframework.time.ServerTimeBackend;
 import org.keycloak.OAuth2Constants;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
@@ -41,7 +43,7 @@ import org.keycloak.testframework.server.KeycloakServer;
 import org.keycloak.testframework.server.KeycloakServerConfigBuilder;
 
 /** Process-managed Quarkus Keycloak runtime bootstrapped from Maven-resolved artifacts. */
-public final class QuarkusProcessServer implements KeycloakServer {
+public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBackend {
     private Process process;
     private BufferedWriter input;
     private Thread outputReader;
@@ -60,6 +62,8 @@ public final class QuarkusProcessServer implements KeycloakServer {
             warnOnce(runtime.untestedVersionWarning());
             int serverJava = requiredJava(runtime);
             verifyServerJava(javaHome, serverJava, keycloakVersion);
+            System.getLogger(QuarkusProcessServer.class.getName()).log(System.Logger.Level.INFO,
+                    "Starting Keycloak " + keycloakVersion + " on JDK " + serverJava);
             // The official Keycloak test framework builds callback URLs with its standard ports
             // (8080/8443). Keep Keycloak 19 on those ports so browser based broker and SAML
             // flows return to the server the framework started.
@@ -412,6 +416,34 @@ public final class QuarkusProcessServer implements KeycloakServer {
             stop();
             throw new IllegalStateException("Quarkus snapshot command failed; logs: " + runDirectory, failure);
         }
+    }
+
+    @Override public void setTimeOffset(int seconds) { timeCommand("TIME_OFFSET", Integer.toString(seconds)); }
+
+    @Override public void runScheduledTask(String name) {
+        timeCommand("RUN_TASK", Base64.getEncoder().encodeToString(name.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** A rejected time command is reported to the test; only a broken control channel stops the server. */
+    private synchronized void timeCommand(String operation, String argument) {
+        if (!isRunning()) throw new IllegalStateException("Quarkus server is not running; logs: " + runDirectory);
+        String id = UUID.randomUUID().toString();
+        String response;
+        try {
+            input.write(operation + " " + id + " " + argument);
+            input.newLine();
+            input.flush();
+            response = replies.poll(30, TimeUnit.SECONDS);
+            if (response == null) throw new IOException("Timed out waiting for " + operation + " response");
+        } catch (Exception failure) {
+            stop();
+            throw new IllegalStateException("Quarkus time command failed; logs: " + runDirectory, failure);
+        }
+        if (response.equals("KCTF_CONTROL OK " + operation + " " + id)) return;
+        String prefix = "KCTF_CONTROL FAILED " + operation + " " + id + " ";
+        String reason = response.startsWith(prefix)
+                ? new String(Base64.getDecoder().decode(response.substring(prefix.length())), StandardCharsets.UTF_8) : response;
+        throw new IllegalStateException("Quarkus rejected " + operation + ": " + reason + "; logs: " + runDirectory);
     }
 
     private String javaExecutable() { return System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java"; }

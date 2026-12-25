@@ -4,6 +4,9 @@
   <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.10.1-SNAPSHOT</version></parent>
   <artifactId>keycloak-test-framework-snapshot-control</artifactId>
   <name>Keycloak snapshot control</name>
-  <description>Captures and restores Keycloak's H2 database and caches inside a running Keycloak application. No dependencies, so it runs in the test JVM (embedded server) and in the runtimes' child JVMs.</description>
+  <description>Captures and restores Keycloak's H2 database and caches inside a running Keycloak application. No third-party dependencies, so it runs in the test JVM (embedded server) and in the runtimes' child JVMs.</description>
   <properties><maven.compiler.release>17</maven.compiler.release></properties>
+  <dependencies>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-infinispan-clock</artifactId><version>${project.version}</version></dependency>
+  </dependencies>
 </project>

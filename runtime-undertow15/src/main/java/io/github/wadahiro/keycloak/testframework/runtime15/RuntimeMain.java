@@ -1,13 +1,17 @@
 package io.github.wadahiro.keycloak.testframework.runtime15;
 
+import io.github.wadahiro.keycloak.testframework.infinispan.InfinispanClock;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.*;
+import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.keycloak.connections.infinispan.InfinispanConnectionProvider;
 import org.keycloak.connections.jpa.JpaConnectionProvider;
 import org.keycloak.models.*;
+import org.keycloak.timer.TimerProvider;
 
 /** Private parent-process protocol; no reset endpoint is exposed over HTTP. */
 public final class RuntimeMain {
@@ -35,6 +39,10 @@ public final class RuntimeMain {
                 for (String line; (line = input.readLine()) != null;) {
                     if (line.equals("STOP")) break;
                     String[] fields = line.split(" ", -1);
+                    if (fields.length == 3 && (fields[0].equals("TIME_OFFSET") || fields[0].equals("RUN_TASK"))) {
+                        timeCommand(fields[0], fields[1], fields[2]);
+                        continue;
+                    }
                     String id = fields.length == 2 ? fields[1] : "invalid";
                     try {
                         long started = System.nanoTime();
@@ -53,6 +61,54 @@ public final class RuntimeMain {
                 }
             }
         } finally { stop(); }
+    }
+
+    /**
+     * Not run under the gate as a whole, because a scheduled task takes it itself; changing the offset takes it on its
+     * own. A failure fails the test but keeps the server.
+     */
+    private static void timeCommand(String op, String id, String argument) {
+        try {
+            if (op.equals("TIME_OFFSET")) setTimeOffset(Integer.parseInt(argument));
+            else runScheduledTask(new String(Base64.getDecoder().decode(argument), StandardCharsets.UTF_8));
+            System.out.println(PREFIX + "OK " + op + " " + id);
+        } catch (Throwable failure) {
+            failure.printStackTrace(System.err);
+            System.out.println(PREFIX + "FAILED " + op + " " + id + " "
+                    + Base64.getEncoder().encodeToString(String.valueOf(failure.getMessage()).getBytes(StandardCharsets.UTF_8)));
+        }
+        System.out.flush();
+    }
+
+    private static void setTimeOffset(int seconds) throws Exception {
+        RequestGate.exclusive(() -> {
+            InfinispanClock.prepare(RuntimeMain.class.getClassLoader(), runtime.sessionFactory(), seconds);
+            org.keycloak.common.util.Time.setOffset(seconds);
+            return null;
+        });
+    }
+
+    private static void runScheduledTask(String name) throws InterruptedException {
+        KeycloakSession session = ((KeycloakSessionFactory) runtime.sessionFactory()).create();
+        try {
+            TimerProvider timer = session.getProvider(TimerProvider.class);
+            TimerProvider.TimerTaskContext task = timer.cancelTask(name);
+            if (task == null) throw new IllegalArgumentException("No scheduled task named " + name);
+            try {
+                Throwable[] failure = new Throwable[1];
+                Thread thread = new Thread(task.getRunnable(), "kctf-scheduled-task");
+                thread.setDaemon(true);
+                thread.setUncaughtExceptionHandler((ignored, thrown) -> failure[0] = thrown);
+                thread.start();
+                thread.join(25_000);
+                if (thread.isAlive()) throw new IllegalStateException("The task did not finish within 25 seconds");
+                if (failure[0] != null) throw new IllegalStateException("The task failed: " + failure[0], failure[0]);
+            } finally {
+                timer.schedule(task.getRunnable(), task.getIntervalMillis(), name);
+            }
+        } finally {
+            session.close();
+        }
     }
 
     private static void command(String op, String id) throws Exception {

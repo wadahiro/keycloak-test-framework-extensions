@@ -32,7 +32,10 @@ public final class ServerTimeExtension implements TestFrameworkExtension {
 
         @Override
         public ServerTime getValue(InstanceContext<ServerTime, InjectServerTime> context) {
-            KeycloakServer server = context.getDependency(KeycloakServer.class);
+            return forServer(context.getDependency(KeycloakServer.class));
+        }
+
+        static ManagedServerTime forServer(KeycloakServer server) {
             if (server instanceof ServerTimeBackend backend) return new ManagedServerTime(backend);
             if (server instanceof org.keycloak.testframework.server.EmbeddedKeycloakServer) {
                 return new ManagedServerTime(new EmbeddedServerTime(server));

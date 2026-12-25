@@ -35,6 +35,7 @@ Do not hide a user-facing feature or fix in a `chore:` squash commit.
 Local development requires Java and Maven.
 Release automation runs through `cycjimmy/semantic-release-action`; no local Node installation or commit hook is required.
 Run `bash scripts/tests/release.sh` when changing the Maven repository scripts.
+Run `bash scripts/consumer-test.sh` (with `JDK11_HOME`) when changing a module's dependencies or packaging: the projects in `consumer-tests/` use the published artifacts the way a user does, which the integration tests of this build do not.
 
 The repository starts at **0.1.0-SNAPSHOT**; semantic-release manages every module version after releases.
 Do not manually bump versions for a feature or fix.

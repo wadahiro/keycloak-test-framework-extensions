@@ -147,6 +147,31 @@ jobs:
           fi
           mvn "${args[@]}"
 
+  consumer:
+    name: Projects using the published artifacts
+    needs: maven-cache
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Preserve JDK 11
+        run: echo "JDK11_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/maven-cache-key
+      - name: Resolve Maven Central through its mirror
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
+      - name: Verify projects outside the build against a published repository
+        run: bash scripts/consumer-test.sh
+
   framework-embedded:
     name: Extensions on the Framework's embedded server
     needs: maven-cache

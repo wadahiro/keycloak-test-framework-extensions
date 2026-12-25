@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A project of a user of the extensions: not part of the build, run by scripts/consumer-test.sh against a published repository. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>consumer.example</groupId>
+    <artifactId>consumer-quarkus</artifactId>
+    <version>1.0</version>
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+    <repositories><repository><id>under-test</id><url>${extensions.repository}</url></repository></repositories>
+    <pluginRepositories><pluginRepository><id>under-test</id><url>${extensions.repository}</url></pluginRepository></pluginRepositories>
+    <dependencyManagement><dependencies>
+        <dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-bom</artifactId><version>${keycloak.version}</version><type>pom</type><scope>import</scope></dependency>
+    </dependencies></dependencyManagement>
+    <dependencies>
+        <!-- The Framework is declared before the adapter on purpose: nothing may depend on their order on the classpath. -->
+        <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-services</artifactId><version>${keycloak.version}</version><scope>provided</scope></dependency>
+        <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-server-spi-private</artifactId><version>${keycloak.version}</version><scope>provided</scope></dependency>
+        <dependency><groupId>jakarta.ws.rs</groupId><artifactId>jakarta.ws.rs-api</artifactId><version>3.1.0</version><scope>provided</scope></dependency>
+        <dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-core</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-quarkus</artifactId><version>${extensions.version}</version><scope>test</scope></dependency>
+    </dependencies>
+    <build>
+        <sourceDirectory>../../quarkus-spi-fixture/src/main/java</sourceDirectory>
+        <resources><resource><directory>../../quarkus-spi-fixture/src/main/resources</directory></resource></resources>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.6.0</version>
+                <executions><execution><id>shared-test</id><phase>generate-test-sources</phase><goals><goal>add-test-source</goal></goals>
+                    <configuration><sources><source>../shared/src/test/java</source></sources></configuration></execution></executions>
+            </plugin>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.0</version></plugin>
+            <plugin>
+                <groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-runtime-maven-plugin</artifactId><version>${extensions.version}</version>
+                <executions><execution><id>prepare</id><phase>process-test-classes</phase><goals><goal>prepare</goal></goals></execution></executions>
+                <dependencies><dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-runtime-quarkus26</artifactId><version>${extensions.version}</version></dependency></dependencies>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.4</version>
+                <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+                <configuration>
+                    <systemPropertyVariables>
+                        <kc.test.browser>chrome-headless</kc.test.browser>
+                        <kc.test.server.extension.quarkus.java.home>${env.KEYCLOAK_JAVA_HOME}</kc.test.server.extension.quarkus.java.home>
+                        <kc.test.server.extension.quarkus.work>${project.build.directory}/quarkus-runs</kc.test.server.extension.quarkus.work>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

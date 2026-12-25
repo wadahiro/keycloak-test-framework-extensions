@@ -16,6 +16,8 @@
     <modules>
         <module>bom</module>
         <module>infinispan-clock</module>
+        <module>provider-clock</module>
+        <module>provider-clock-deployment</module>
         <module>snapshot-control</module>
         <module>snapshot-timer</module>
         <module>extension-snapshot</module>
@@ -41,6 +43,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <framework.version>26.8.3</framework.version>
+        <asm.version>9.9</asm.version>
+        <!-- The Quarkus the provider clock build step is compiled against; it also runs on the older releases. -->
+        <quarkus.compile.version>3.40.2</quarkus.compile.version>
         <playwright.version>1.65.2</playwright.version>
         <axe.version>4.11.0</axe.version>
         <keycloak.java.home>${env.KEYCLOAK_JAVA_HOME}</keycloak.java.home>

@@ -70,6 +70,7 @@ public final class UndertowProcessServer implements KeycloakServer, ServerTimeBa
                 commandLine.add("-Dkctf.spi.options=" + spiConfig);
             }
             if (proxyHeaders(builder)) commandLine.add("-Dkctf.proxy.headers=xforwarded");
+            commandLine.addAll(providerClockArguments());
             commandLine.addAll(List.of("-cp", runtime.classpath(), runtime.mainClass(), run.toString()));
             ProcessBuilder command = new ProcessBuilder(commandLine);
             command.environment().put("KCTF_RUNTIME_JAVA", Integer.toString(runtime.javaFeature()));
@@ -95,6 +96,24 @@ public final class UndertowProcessServer implements KeycloakServer, ServerTimeBa
             stop();
             throw new IllegalStateException("Cannot start the selected Keycloak runtime; logs: " + run, failure);
         }
+    }
+
+    /**
+     * The child rewrites providers when the tests can move the clock, that is when ServerTime is on their class path.
+     * The child's class path already holds the rewriter.
+     */
+    static List<String> providerClockArguments() {
+        boolean enabled = !"false".equalsIgnoreCase(System.getProperty("kctf.provider-clock", "true").trim());
+        if (enabled) {
+            try {
+                Class.forName("io.github.wadahiro.keycloak.testframework.time.ServerTime", false,
+                        UndertowProcessServer.class.getClassLoader());
+            } catch (ClassNotFoundException noServerTime) {
+                enabled = false;
+            }
+        }
+        return List.of("-Dkctf.provider-clock=" + enabled,
+                "-Dkctf.provider-clock.packages=" + System.getProperty("kctf.provider-clock.packages", ""));
     }
 
     /**

@@ -48,6 +48,11 @@ public class QuarkusServer {
                 Path.of(System.getProperty("java.io.tmpdir"), "kc-quarkus-test-home").toString()));
         Files.createDirectories(home);
         List<Path> providerArchives = installProviderDependencies(home);
+        if (System.getenv(PROVIDER_CLOCK_JARS) != null) {
+            // The provider clock's build step cannot tell these from Keycloak's own archives.
+            System.setProperty("kctf.provider-clock.archives", providerArchives.stream().map(Path::toString)
+                    .collect(java.util.stream.Collectors.joining(java.io.File.pathSeparator)));
+        }
         Path timerProvider = versionMajor >= 23 ? installRequestGateArchive(home, versionMajor >= 26) : null;
         String[] kcArgs = args.length == 0 ? new String[] {"start-dev", "--db=dev-mem", "--http-port=" + port,
                 "--hostname-strict=false", "--http-enabled=true", "--bootstrap-admin-client-id=temp-admin",
@@ -64,6 +69,8 @@ public class QuarkusServer {
         for (Path providerArchive : providerArchives) {
             builder.addAdditionalApplicationArchive(new AdditionalDependency(providerArchive, false, true));
         }
+        String providerClock = System.getenv(PROVIDER_CLOCK_JARS);
+        if (providerClock != null) addProviderClock(builder, providerClock.split(java.util.regex.Pattern.quote(java.io.File.pathSeparator)));
         setKeycloakHome(home);
         CuratedApplication curated = builder.build().bootstrap();
         AugmentAction augmentor = curated.createAugmentor();
@@ -170,6 +177,18 @@ public class QuarkusServer {
         output.closeEntry();
     }
 
+    /**
+     * A Quarkus extension given by its two archives, runtime then deployment, rather than by coordinates: this JVM cannot
+     * always resolve them (without the project's repositories Maven rejects even a cached artifact).
+     */
+    private static void addProviderClock(QuarkusBootstrap.Builder builder, String[] jars) {
+        Path runtime = Path.of(jars[0]);
+        builder.addAdditionalApplicationArchive(new AdditionalDependency(runtime, false, true));
+        // The build step is found on the deployment class path, and uses classes of the runtime archive.
+        builder.addAdditionalDeploymentArchive(runtime);
+        builder.addAdditionalDeploymentArchive(Path.of(jars[1]));
+    }
+
     private static ApplicationModel resolveApplicationModel() throws Exception {
         String version = System.getenv().getOrDefault("KCTF_KEYCLOAK_VERSION", "26.8.3");
         Path moduleDir = Files.createTempDirectory("kc-quarkus-test-runtime-");
@@ -204,6 +223,9 @@ public class QuarkusServer {
                 .build();
         return new BootstrapAppModelResolver(resolver).resolveModel(builtModule);
     }
+
+    /** Set by the parent when the server is to include the provider clock. */
+    private static final String PROVIDER_CLOCK_JARS = "KCTF_PROVIDER_CLOCK_JARS";
 
     private static List<Path> installProviderDependencies(Path home) throws Exception {
         Path providers = home.resolve("providers");

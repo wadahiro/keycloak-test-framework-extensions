@@ -106,6 +106,11 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
                     "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
                     "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED", "-XX:+EnableDynamicAgentLoading",
                     "-cp", runtimeClasspath, "io.github.wadahiro.keycloak.testframework.quarkus.QuarkusServer"));
+            if (providers.providerClock()) {
+                // Read by the provider clock's build step, so it goes before the main class.
+                command.add(command.indexOf("-cp"), "-D" + PROVIDER_CLOCK_PACKAGES + "="
+                        + System.getProperty(PROVIDER_CLOCK_PACKAGES, ""));
+            }
             command.addAll(keycloakArgs);
             ProcessBuilder builderProcess = new ProcessBuilder(command).redirectErrorStream(true);
             // SPI options use "--" between SPI, provider and key from Keycloak 26.3; earlier releases have a single "-".
@@ -117,6 +122,9 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
             builderProcess.environment().put("KCTF_PROVIDER_DEPENDENCIES", String.join(";", providers.coordinates()));
             builderProcess.environment().put("KCTF_LOCAL_PROVIDER_CLASSES", String.join(";", providers.localProviderClasses()));
             builderProcess.environment().put("KCTF_PROVIDER_FILES", String.join(File.pathSeparator, providers.files()));
+            if (providers.providerClock()) {
+                builderProcess.environment().put("KCTF_PROVIDER_CLOCK_JARS", providerClockJars());
+            }
             builderProcess.environment().put("KCTF_SCHEME", tlsEnabled ? "https" : "http");
             builderProcess.environment().put("KCTF_KEYCLOAK_VERSION", keycloakVersion);
             builderProcess.environment().put("KCTF_HOME_DIR", runDirectory.resolve("home").toString());
@@ -226,6 +234,7 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
         Class<?> projectUtil = Class.forName("org.keycloak.testframework.util.MavenProjectUtil");
         List<String> coordinates = new java.util.ArrayList<>();
         List<String> localProviderClasses = new java.util.ArrayList<>();
+        boolean providerClock = false;
         for (Object dependency : dependencies) {
             boolean currentProject = (boolean) dependency.getClass().getMethod("dependencyCurrentProject").invoke(dependency);
             Object updated = updater.invoke(null, dependency);
@@ -234,6 +243,11 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
             String version = (String) updated.getClass().getMethod("getVersion").invoke(updated);
             if (groupId == null || artifactId == null || version == null || version.isBlank()) {
                 throw new IllegalArgumentException("Unable to resolve Keycloak provider dependency: " + dependency);
+            }
+            if (artifactId.equals("keycloak-test-framework-provider-clock")) {
+                // A Quarkus extension, so it joins the application the server builds instead of providers/.
+                providerClock = true;
+                continue;
             }
             if (currentProject) {
                 Object module = projectUtil.getMethod("getCurrentModule").invoke(null);
@@ -257,10 +271,36 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
             }
             files.add(file.path().toString());
         }
-        return new ProviderSetup(coordinates, localProviderClasses, files);
+        return new ProviderSetup(coordinates, localProviderClasses, files, providerClock);
     }
 
-    record ProviderSetup(List<String> coordinates, List<String> localProviderClasses, List<String> files) { }
+    /**
+     * The provider clock's two archives, taken from this JVM's classpath. The server's JVM does not resolve them itself:
+     * it cannot always find the project, and without its {@code <repositories>} Maven rejects even a cached artifact.
+     */
+    static String providerClockJars() {
+        return classpathRoot("io/github/wadahiro/keycloak/testframework/clock/ShiftedClock.class") + File.pathSeparator
+                + classpathRoot("io/github/wadahiro/keycloak/testframework/clock/deployment/ProviderClockProcessor.class");
+    }
+
+    /** The JAR or class directory on the classpath that holds a class file. */
+    private static Path classpathRoot(String classFile) {
+        var url = QuarkusProcessServer.class.getClassLoader().getResource(classFile);
+        if (url == null) throw new IllegalStateException("Not on the test classpath: " + classFile);
+        try {
+            if (url.openConnection() instanceof java.net.JarURLConnection jar) return Path.of(jar.getJarFileURL().toURI());
+            Path root = Path.of(url.toURI());
+            for (int i = classFile.split("/").length; i > 0; i--) root = root.getParent();
+            return root;
+        } catch (java.io.IOException | java.net.URISyntaxException e) {
+            throw new IllegalStateException("Cannot locate " + classFile + " in " + url, e);
+        }
+    }
+
+    private static final String PROVIDER_CLOCK_PACKAGES = "kctf.provider-clock.packages";
+
+    record ProviderSetup(List<String> coordinates, List<String> localProviderClasses, List<String> files,
+            boolean providerClock) { }
 
     private void readOutput(CompletableFuture<Void> ready, int port) {
         Path log = runDirectory.resolve("server.log");

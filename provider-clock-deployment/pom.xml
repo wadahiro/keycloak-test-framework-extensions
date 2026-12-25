@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.11.1-SNAPSHOT</version></parent>
+  <artifactId>keycloak-test-framework-provider-clock-deployment</artifactId>
+  <name>Keycloak Test Framework Provider Clock Deployment</name>
+  <description>Quarkus build step of the provider clock; resolved by Keycloak's Quarkus build.</description>
+  <properties><maven.compiler.release>11</maven.compiler.release></properties>
+  <dependencies>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-provider-clock</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-core-deployment</artifactId><version>${quarkus.compile.version}</version><scope>provided</scope></dependency>
+  </dependencies>
+</project>

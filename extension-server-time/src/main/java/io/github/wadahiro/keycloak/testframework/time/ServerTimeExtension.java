@@ -18,8 +18,13 @@ import org.keycloak.testframework.injection.SupplierOrder;
 import org.keycloak.testframework.server.KeycloakServer;
 
 public final class ServerTimeExtension implements TestFrameworkExtension {
-    @Override public List<Class<?>> alwaysEnabledValueTypes() { return List.of(ServerTime.class); }
-    @Override public List<Supplier<?, ?>> suppliers() { return List.of(new ServerTimeSupplier()); }
+    @Override public List<Class<?>> alwaysEnabledValueTypes() {
+        return List.of(ServerTime.class, ProviderClockSupplier.ProviderClockMarker.class);
+    }
+
+    @Override public List<Supplier<?, ?>> suppliers() {
+        return List.of(new ServerTimeSupplier(), new ProviderClockSupplier());
+    }
 
     static final class ServerTimeSupplier implements Supplier<ServerTime, InjectServerTime> {
         /** Deployed before realms, so the clock is reset before their admin calls clean them up. */

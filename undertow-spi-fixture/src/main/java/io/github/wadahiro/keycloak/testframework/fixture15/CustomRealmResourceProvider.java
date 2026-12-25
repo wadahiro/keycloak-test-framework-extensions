@@ -59,6 +59,25 @@ public final class CustomRealmResourceProvider implements RealmResourceProvider 
                 + "events=" + String.join(",", OverridingEventListenerProviderFactory.EVENTS) + "\n";
     }
 
+    private static final java.time.Clock HELD_CLOCK = java.time.Clock.systemUTC();
+
+    /** Each way a provider can read the current time, in epoch milliseconds, and Keycloak's own time. */
+    @GET
+    @Path("clock")
+    @Produces(MediaType.TEXT_PLAIN)
+    public String clock() {
+        java.util.function.Supplier<java.time.Instant> reference = java.time.Instant::now;
+        return "zoned=" + java.time.ZonedDateTime.now().toInstant().toEpochMilli() + "\n"
+                + "instant=" + java.time.Instant.now().toEpochMilli() + "\n"
+                + "local-date-time=" + java.time.LocalDateTime.now().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + "\n"
+                + "date=" + new java.util.Date().getTime() + "\n"
+                + "calendar=" + java.util.Calendar.getInstance().getTimeInMillis() + "\n"
+                + "millis=" + System.currentTimeMillis() + "\n"
+                + "method-reference=" + reference.get().toEpochMilli() + "\n"
+                + "held-clock=" + HELD_CLOCK.millis() + "\n"
+                + "keycloak-time=" + org.keycloak.common.util.Time.currentTimeMillis() + "\n";
+    }
+
     /** What a provider sees of the request: the client address, one request header and the request's base URI. */
     @GET
     @Path("request")

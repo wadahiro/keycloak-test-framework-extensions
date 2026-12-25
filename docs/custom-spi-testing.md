@@ -43,7 +43,7 @@ public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config)
 
 The extension resolves the artifact and makes it available to the selected server runtime before startup.
 Quarkus places it in the isolated server's `providers` directory before its bootstrap build; Undertow 15 deploys the artifact in the child JVM before Keycloak boots.
-Provider JAR dependencies should follow Keycloak's provider packaging guidance; the extension does not shade or rewrite provider artifacts.
+Provider JAR dependencies should follow Keycloak's provider packaging guidance; the extension does not shade or modify the artifact files. Their reads of the system clock are redirected in memory ([server time](server-time.md#providers-that-read-the-system-clock)).
 
 ## Provider files on disk (a convenience)
 
@@ -149,6 +149,7 @@ get.setHeader("Authorization", "Bearer " + serviceAccountToken);
 ## Time and scheduled tasks
 
 Use [`ServerTime`](server-time.md) to age tokens and other data, or to run a scheduled task now, without writing a provider of your own.
+Providers that read the system clock instead of Keycloak's `Time` [follow it too](server-time.md#providers-that-read-the-system-clock).
 
 ## Provider configuration
 

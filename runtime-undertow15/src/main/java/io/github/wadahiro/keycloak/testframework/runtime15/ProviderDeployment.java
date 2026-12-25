@@ -13,6 +13,7 @@ import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.jar.JarFile;
+import io.github.wadahiro.keycloak.testframework.clock.ProviderClockScan;
 import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.provider.KeycloakDeploymentInfo;
 import org.keycloak.provider.Provider;
@@ -41,7 +42,11 @@ final class ProviderDeployment {
         for (List<Path> deployment : roots) for (Path path : deployment) urls.add(path.toUri().toURL());
         ClassLoader runtime = ProviderDeployment.class.getClassLoader();
         // One loader holds every dependency, so a provider can use classes from another dependency it declares.
-        loader = new ProviderClassLoader("kctf-providers", urls.toArray(new URL[0]), runtime);
+        Set<String> shifted = new HashSet<>();
+        if (ProviderClockScan.enabled()) {
+            for (List<Path> deployment : roots) for (Path path : deployment) shifted.addAll(ProviderClockScan.classes(path));
+        }
+        loader = new ProviderClassLoader("kctf-providers", urls.toArray(new URL[0]), runtime, shifted);
         Set<String> used = new HashSet<>();
         for (int i = 0; i < roots.size(); i++) {
             List<Path> deployment = roots.get(i);

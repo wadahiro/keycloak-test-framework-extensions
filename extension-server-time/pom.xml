@@ -16,6 +16,9 @@
   </dependencyManagement>
   <dependencies>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-snapshot-control</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-provider-clock</artifactId><version>${project.version}</version></dependency>
+    <!-- Keycloak's Quarkus build resolves it when the server starts; declared so that it is built and cached first. -->
+    <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-provider-clock-deployment</artifactId><version>${project.version}</version></dependency>
     <dependency>
       <groupId>org.keycloak.testframework</groupId>
       <artifactId>keycloak-test-framework-core</artifactId>

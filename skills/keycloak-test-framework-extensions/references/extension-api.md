@@ -72,7 +72,7 @@ Themes, theme resources and SPI definitions (`org.keycloak.provider.Spi`) in pro
 Provider changes require a fresh server process.
 `spiOption` works on every Quarkus release. Choose a default provider with `option("spi-<spi>--provider", id)`; before Keycloak 26.3 the adapter rewrites the `--` separators to `-`.
 
-To move Keycloak's clock or run a scheduled task now, inject `@InjectServerTime ServerTime` (`set(Duration)`, `reset()`, `runScheduledTask(name)`) instead of deploying a provider for it; see `docs/server-time.md`.
+To move Keycloak's clock or run a scheduled task now, inject `@InjectServerTime ServerTime` (`set(Duration)`, `reset()`, `runScheduledTask(name)`) instead of deploying a provider for it; see `docs/server-time.md`. Providers that read the system clock (`ZonedDateTime.now()`, `new Date()`, ...) follow it too, without any test change; `-Dkctf.provider-clock=false` turns that off.
 
 The Undertow 15 adapter consumes provider dependencies, provider files and `spiOption(spi, provider, key, value)` from `KeycloakServerConfigBuilder`; it writes each SPI option into the Keycloak 15 JSON configuration as `<spi>.<provider>.<key>` and rejects other server options or feature flags, which its fixed Keycloak 15 bootstrap cannot apply.
 The one exception is `proxy-headers=xforwarded`, which enables Undertow's proxy address forwarding (see below).

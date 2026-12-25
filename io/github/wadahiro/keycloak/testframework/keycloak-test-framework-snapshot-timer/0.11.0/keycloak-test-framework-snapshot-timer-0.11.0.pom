@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.11.0</version></parent>
+  <artifactId>keycloak-test-framework-snapshot-timer</artifactId>
+  <name>Keycloak snapshot timer provider</name>
+  <description>A Keycloak timer provider that runs scheduled tasks inside a gate, so a snapshot restore can wait for them. The Framework's embedded server loads it as a provider dependency.</description>
+  <properties><maven.compiler.release>17</maven.compiler.release></properties>
+  <dependencies>
+    <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-services</artifactId><version>${framework.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-server-spi</artifactId><version>${framework.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-server-spi-private</artifactId><version>${framework.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-core</artifactId><version>${framework.version}</version><scope>provided</scope></dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <!-- The classes without META-INF/services, for the runtime adapters: they copy the classes into the
+               server's providers directory and register the timer themselves, so the jar must not register it
+               on the class path of Keycloak versions whose timer API it does not match. -->
+          <execution>
+            <id>classes-only</id>
+            <phase>package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>classes-only</classifier>
+              <excludes><exclude>META-INF/services/**</exclude></excludes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -148,7 +148,10 @@ public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config)
 ```
 
 The provider factory reads the value from the `Config.Scope` given to `init`.
-Quarkus receives it as the `spi-<spi>--<provider>--<key>` server option.
+Quarkus receives it as the `spi-<spi>--<provider>--<key>` server option, and before Keycloak 26.3 as `spi-<spi>-<provider>-<key>`, the only form those releases read.
+To choose the default provider of an SPI, use `option("spi-<spi>--provider", "my-provider")`; the adapter rewrites this form the same way, for `option` as for `spiOption`.
+The adapter passes the options to the build step as well as to the running server, so build-time options such as default providers and `features` apply.
+Before Keycloak 26 this also gives the build step `start-dev`, so the server uses the local caches that `kc.sh start-dev` uses.
 Undertow 15 writes it into the isolated server's JSON configuration under `<spi>.<provider>.<key>`, the place a `standalone.xml` `<spi>` element configures on a WildFly server; the names are used as written.
 Values are passed as text, which `Config.Scope` parses for `getInt`, `getLong` and `getBoolean`.
 Apart from `proxy-headers=xforwarded` (see [testing behind a reverse proxy](front-proxy-testing.md)) and provider files, other server options and feature flags are rejected on Undertow 15.

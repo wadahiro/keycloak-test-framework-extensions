@@ -31,6 +31,15 @@ public final class CustomRealmResourceProvider implements RealmResourceProvider 
         return "custom-quarkus-spi-loaded";
     }
 
+    /** The provider Keycloak selected for a test SPI with several factories of equal order. */
+    @GET
+    @Path("greeting")
+    @Produces(MediaType.TEXT_PLAIN)
+    public String greeting() {
+        GreetingProvider provider = session.getProvider(GreetingProvider.class);
+        return provider == null ? "none" : provider.greet();
+    }
+
     /** What a provider sees of the request: the client address, one request header and the request's base URI. */
     @GET
     @Path("request")

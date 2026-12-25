@@ -104,9 +104,9 @@ public final class QuarkusProcessServer implements KeycloakServer {
                     "-cp", runtimeClasspath, "io.github.wadahiro.keycloak.testframework.quarkus.QuarkusServer"));
             command.addAll(keycloakArgs);
             ProcessBuilder builderProcess = new ProcessBuilder(command).redirectErrorStream(true);
-            // SPI options use "--" between SPI, provider and key from Keycloak 26.1; 26.0 still has a single "-".
+            // SPI options use "--" between SPI, provider and key from Keycloak 26.3; earlier releases have a single "-".
             if (timerProviderByEnvironment) builderProcess.environment().put(
-                    atLeast(keycloakVersion, 26, 1) ? "KC_SPI_TIMER__PROVIDER" : "KC_SPI_TIMER_PROVIDER", "snapshot-barrier");
+                    atLeast(keycloakVersion, 26, 3) ? "KC_SPI_TIMER__PROVIDER" : "KC_SPI_TIMER_PROVIDER", "snapshot-barrier");
             builderProcess.environment().put("KC_PORT", Integer.toString(port));
             builderProcess.environment().put("KCTF_HTTP_TEST_PORT", Integer.toString(httpPort));
             builderProcess.environment().put("KCTF_HTTPS_TEST_PORT", Integer.toString(httpsPort));
@@ -154,6 +154,7 @@ public final class QuarkusProcessServer implements KeycloakServer {
         // Provider files travel as reserved options; they are installed into providers/, not passed to Keycloak.
         List<String> args = ((List<String>) method.invoke(builder)).stream()
                 .filter(arg -> !arg.startsWith("--" + ProviderFiles.OPTION_PREFIX)).toList();
+        if (!atLeast(keycloakVersion, 26, 3)) args = args.stream().map(QuarkusProcessServer::singleDashSpiOption).toList();
         // The shutdown options exist in Keycloak 26.8; they are absent from 26.0.8 and 26.4.7. The temporary admin
         // bootstrap options exist from 26.0.
         if (atLeast(keycloakVersion, 26, 8)) return args;
@@ -163,6 +164,17 @@ public final class QuarkusProcessServer implements KeycloakServer {
                 && !arg.startsWith("--bootstrap-admin-username=")
                 && !arg.startsWith("--bootstrap-admin-password=")))
                 && !arg.startsWith("--shutdown-delay=") && !arg.startsWith("--shutdown-timeout=")).toList();
+    }
+
+    /**
+     * The Framework's {@code spiOption} writes {@code spi-<spi>--<provider>--<key>}, which Keycloak reads from 26.3. Older
+     * releases read {@code spi-<spi>-<provider>-<key>} and ignore the other form. Only the option name is rewritten.
+     */
+    private static String singleDashSpiOption(String arg) {
+        if (!arg.startsWith("--spi-")) return arg;
+        int end = arg.indexOf('=');
+        if (end < 0) end = arg.length();
+        return "--" + arg.substring(2, end).replace("--", "-") + arg.substring(end);
     }
 
     /**

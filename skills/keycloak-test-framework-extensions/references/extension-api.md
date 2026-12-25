@@ -64,6 +64,7 @@ Classes are found parent first (Keycloak before the provider), while Keycloak re
 A provider factory with the same SPI and provider id as a built-in one replaces it, and the child `server.log` records each replacement as a `KCTF_PROVIDER OVERRIDE spi=... id=... provider=... replaces=...` line.
 Themes, theme resources and SPI definitions (`org.keycloak.provider.Spi`) in provider JARs are deployed with them; see `docs/custom-spi-testing.md`.
 Provider changes require a fresh server process.
+`spiOption` works on every Quarkus release. Choose a default provider with `option("spi-<spi>--provider", id)`; before Keycloak 26.3 the adapter rewrites the `--` separators to `-`.
 
 The Undertow 15 adapter consumes provider dependencies, provider files and `spiOption(spi, provider, key, value)` from `KeycloakServerConfigBuilder`; it writes each SPI option into the Keycloak 15 JSON configuration as `<spi>.<provider>.<key>` and rejects other server options or feature flags, which its fixed Keycloak 15 bootstrap cannot apply.
 The one exception is `proxy-headers=xforwarded`, which enables Undertow's proxy address forwarding (see below).

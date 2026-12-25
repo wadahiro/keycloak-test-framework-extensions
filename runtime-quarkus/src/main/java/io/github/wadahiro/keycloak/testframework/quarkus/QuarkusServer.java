@@ -252,18 +252,18 @@ public class QuarkusServer {
     /**
      * Prepares Keycloak's CLI the way Keycloak's own test launcher (keycloak-junit5, {@code org.keycloak.Keycloak}) does for
      * each release: 26.8 runs the CLI once with a no-op build, 26.4 marks the configuration as built, and 26.0 only hands
-     * the arguments over.
+     * the arguments over. Releases before 26 need the arguments too: they select default providers and apply the other
+     * build-time options in the build step, which otherwise sees none of them.
      */
     private static void prepareCli(String version, String... args) throws Exception {
         String[] parts = version.split("[.]");
         int major = Integer.parseInt(parts[0]);
         int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
-        if (major < 26) return;
-        if (major > 26 || minor >= 8) {
+        if (major > 26 || (major == 26 && minor >= 8)) {
             if (!initSys26(args)) throw new IllegalStateException("Keycloak CLI did not prepare the start-dev runtime");
             return;
         }
-        if (minor >= 4) System.setProperty("kc.config.built", "true");
+        if (major == 26 && minor >= 4) System.setProperty("kc.config.built", "true");
         Class.forName("org.keycloak.quarkus.runtime.configuration.ConfigArgsConfigSource")
                 .getMethod("setCliArgs", String[].class).invoke(null, (Object) args);
     }

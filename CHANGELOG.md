@@ -1,3 +1,13 @@
+## [0.11.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.10.0...v0.11.0) (2026-12-25)
+
+### Features
+
+* control Keycloak's time and scheduled tasks with ServerTime ([809b243](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/809b24386d88af2f21271f15ce8377b2bcdd6c97))
+
+### Bug Fixes
+
+* apply SPI options on Keycloak before 26 in the Quarkus adapter ([574423c](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/574423cc445b6a8abf6607728e81d82585b9081e))
+
 ## [0.10.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.9.0...v0.10.0) (2026-12-17)
 
 ### Features

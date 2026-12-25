@@ -205,7 +205,7 @@ kc.test.browser=chrome-headless
 For Keycloak 15.0.2, add the Undertow adapter and matching runtime artifact; set `KEYCLOAK_JAVA_HOME` to JDK 11, or set `kc.test.server.extension.undertow.java.home`.
 For Keycloak 24.0.5, point `KEYCLOAK_JAVA_HOME` to JDK 17, then run the integration-test module with `mvn verify`.
 Use the JDK listed in the table for other Keycloak versions, and make sure the runtime artifact configured in Maven matches the selected server version.
-Each adapter contains default Framework supplier selections, so no `kc.test.server` or `kc.test.keycloak` setting is needed in normal use.
+Each adapter contains default Framework supplier selections, so no `kc.test.server` or `kc.test.Keycloak` setting is needed in normal use.
 Override those standard Framework settings only when you intentionally want another supplier.
 The runtime artifact configured in Maven selects the Keycloak server version, so no separate version property is needed.
 

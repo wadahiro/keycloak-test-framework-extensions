@@ -45,6 +45,12 @@ Set the JUnit launch JRE independently from `KEYCLOAK_JAVA_HOME`, which selects 
 Use one runtime artifact per integration-test module.
 A missing descriptor fails with a message pointing to the Maven plugin setup.
 
+## Limits of the Quarkus test server
+
+- It is a single Keycloak server. Behaviour that needs two or more nodes, such as cluster-aware tasks running once across nodes or replicated caches, is not covered.
+- It uses an in-memory H2 database (`db=dev-mem`) unless `option("db", ...)` says otherwise. [Snapshot reset](snapshot.md) works with H2 only.
+- It is configured through `KeycloakServerConfig`. The adapter does not copy a `keycloak.conf` into the server home.
+
 ## Using another patch version
 
 Each runtime artifact is tested with the latest Keycloak patch of its series, for example `keycloak-test-runtime-quarkus21-0` with 21.0.2.
@@ -68,4 +74,5 @@ The build logs a warning whenever the version differs from the tested one, and t
 
 Only the tested patch version is verified by this project's CI. Other patch versions of a supported series are used at your own risk.
 Pass `-Dkc.test.runtime.version=<version>` in CI to make the build fail if the selected version is not the one you expect.
+To confirm which version a test run started, look for the `Starting Keycloak <version> on JDK <feature>` line the Quarkus extension logs, or assert on `adminClient.serverInfo().getInfo().getSystemInfo().getVersion()` in a test.
 The goal must run in the `package` phase or later when the runtime artifact comes from the same reactor build.

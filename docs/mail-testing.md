@@ -31,6 +31,9 @@ void resetLinkWorks() {
 }
 ```
 
+The inbox receives only what is sent over SMTP to that server.
+An `EmailSenderProvider` of your own reaches it only if it sends over SMTP with the realm's SMTP settings it is given; one that calls another service, or reads its settings elsewhere, leaves the inbox empty.
+
 ## API
 
 `MailInbox`:

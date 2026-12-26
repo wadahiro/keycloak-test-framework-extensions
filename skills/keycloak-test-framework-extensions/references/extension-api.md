@@ -33,7 +33,7 @@ kc.test.browser=chrome-headless
 ```
 
 Set `KEYCLOAK_JAVA_HOME` to the server JDK: 17 for Keycloak 20–24, 21 for 25, or 25 for 26.
-The Test Framework and IDE JUnit process use JDK 25.
+The Test Framework and IDE JUnit process use JDK 17 or later.
 The child Keycloak process uses `KEYCLOAK_JAVA_HOME` independently.
 
 ## Deploy a custom SPI
@@ -76,7 +76,7 @@ To move Keycloak's clock or run a scheduled task now, inject `@InjectServerTime 
 
 The Undertow 15 adapter consumes provider dependencies, provider files and `spiOption(spi, provider, key, value)` from `KeycloakServerConfigBuilder`; it writes each SPI option into the Keycloak 15 JSON configuration as `<spi>.<provider>.<key>` and rejects other server options or feature flags, which its fixed Keycloak 15 bootstrap cannot apply.
 The one exception is `proxy-headers=xforwarded`, which enables Undertow's proxy address forwarding (see below).
-Run its integration tests with `mvn -Pundertow15 verify`, the Test Framework on JDK 25, and `KEYCLOAK_JAVA_HOME` set to JDK 11.
+Run its integration tests with `mvn -Pundertow15 verify`, the Test Framework on JDK 17 or later, and `KEYCLOAK_JAVA_HOME` set to JDK 11.
 
 The runtime Maven plugin generates `target/test-classes/META-INF/keycloak-test-runtime.properties`; bind `prepare` to `process-test-classes` or run it before direct IDE JUnit launches.
 See the [runtime plugin guide](../../../docs/runtime-plugin.md), [snapshot guide](../../../docs/snapshot.md), and [IDE guide](../../../docs/ide-testing.md).

@@ -6,7 +6,7 @@ Do not place old-Keycloak SPI sources or tests that compile against old server A
 Keep the extension in project test scope and configure one matching runtime artifact under `keycloak-test-runtime-maven-plugin` dependencies.
 Run `process-test-classes` before direct JUnit launches to generate the descriptor; runtime libraries stay outside the test classpath.
 
-Configure the IDE's JUnit process to use JDK 25.
+Configure the IDE's JUnit process to use JDK 17 or later.
 Set `KEYCLOAK_JAVA_HOME` in the JUnit launch environment to the server JDK: 17 for Keycloak 20–24, 21 for 25, or 25 for 26.
 Configure exactly one runtime artifact per integration-test module; it selects the Keycloak version.
 The adapter supplies default `kc.test.server` and `kc.test.Keycloak` selections, which users may override in `keycloak-test.properties` when choosing different suppliers.

@@ -78,16 +78,20 @@ public final class UndertowProcessServer implements KeycloakServer, ServerTimeBa
             command.environment().put("KCTF_ADMIN_PASSWORD", value("admin.password", "admin"));
             process = command.redirectErrorStream(true).start();
             input = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
-            reader = Thread.ofPlatform().daemon().name("keycloak-undertow-control").start(this::readOutput);
+            reader = daemon("keycloak-undertow-control", this::readOutput);
+            reader.start();
             hook = new Thread(this::stop, "keycloak-undertow-stop");
             Runtime.getRuntime().addShutdownHook(hook);
             String ready = receive(120);
             if (!ready.startsWith("KCTF_CONTROL READY ")) throw new IOException("Unexpected runtime startup response: " + ready);
             url = ready.substring("KCTF_CONTROL READY ".length());
-            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            try {
                 var response = client.send(HttpRequest.newBuilder(URI.create(url + "/realms/master"))
                         .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.discarding());
                 if (response.statusCode() != 200) throw new IOException("Runtime readiness failed: " + response.statusCode());
+            } finally {
+                close(client);
             }
             Files.writeString(work.resolve("lifecycle.log"), "START " + process.pid() + " " + url + "\n",
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
@@ -96,6 +100,17 @@ public final class UndertowProcessServer implements KeycloakServer, ServerTimeBa
             stop();
             throw new IllegalStateException("Cannot start the selected Keycloak runtime; logs: " + run, failure);
         }
+    }
+
+    private static Thread daemon(String name, Runnable task) {
+        Thread thread = new Thread(task, name);
+        thread.setDaemon(true);
+        return thread;
+    }
+
+    /** An HttpClient can be closed from Java 21 on; on Java 17 its threads end when it is collected. */
+    private static void close(HttpClient client) throws Exception {
+        if ((Object) client instanceof AutoCloseable closeable) closeable.close();
     }
 
     /**

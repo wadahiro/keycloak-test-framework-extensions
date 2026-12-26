@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TB
-    m[Maven and Test Framework on JDK 21 or 25]
+    m[Maven and Test Framework on JDK 17 or later]
     m --> u[Existing unit tests on their configured JDK]
     m --> t[Selected adapter and Test Framework]
     t -->|Isolated child JVM| w[Keycloak 15.0.2 through Undertow bootstrap]
@@ -11,13 +11,13 @@ flowchart TB
     t -->|Admin REST and OIDC| q
 ```
 
-The extension JAR targets Java 21 and contains no Keycloak server libraries.
+The extension JARs target Java 17 (some support modules Java 11) and contains no Keycloak server libraries.
 The version-specific runtime artifact contains only bootstrap classes and metadata.
 The runtime Maven plugin resolves server dependencies and writes their paths to a descriptor under the integration module's test output directory.
 The Quarkus extension starts Keycloak from Maven-resolved artifacts in a child JVM without downloading or installing a distribution ZIP.
 The Undertow adapter provides a separate Keycloak 15.0.2 startup path for that older server generation.
 
-Keycloak 19–26 use the official Quarkus bootstrap, with JDK 17 for 19–24, JDK 21 for 25, and JDK 25 for 26.
+Keycloak 19–26 use the official Quarkus bootstrap, with JDK 17 for 19–24, JDK 17 or 21 for 25.0, 26.0 and 26.4, and JDK 17, 21 or 25 for 26.8.
 
 Configure exactly one runtime artifact as a dependency of `keycloak-test-runtime-maven-plugin`, not as a project test dependency.
 Bind the plugin goal to `process-test-classes` so Maven and Failsafe runs prepare the child JVM classpath.

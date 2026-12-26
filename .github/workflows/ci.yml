@@ -106,6 +106,22 @@ jobs:
           - keycloak: '26.8.3'
             server_java: '25'
             profile: 'keycloak26'
+          # The other server JDKs a runtime allows (supported-java).
+          - keycloak: '25.0.6'
+            server_java: '17'
+            profile: 'keycloak25'
+          - keycloak: '26.0.8'
+            server_java: '17'
+            profile: 'keycloak26-0'
+          - keycloak: '26.4.7'
+            server_java: '17'
+            profile: 'keycloak26-4'
+          - keycloak: '26.8.3'
+            server_java: '17'
+            profile: 'keycloak26'
+          - keycloak: '26.8.3'
+            server_java: '21'
+            profile: 'keycloak26'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -162,6 +178,12 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
+          java-version: '17'
+      - name: Preserve JDK 17
+        run: echo "JDK17_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
           java-version: '25'
           cache: maven
           cache-dependency-path: |
@@ -171,6 +193,8 @@ jobs:
         run: cp .github/maven-settings.xml ~/.m2/settings.xml
       - name: Verify projects outside the build against a published repository
         run: bash scripts/consumer-test.sh
+      - name: Verify them again as users of JDK 17, the oldest the artifacts support
+        run: CONSUMER_JAVA_HOME="$JDK17_HOME" bash scripts/consumer-test.sh
 
   framework-embedded:
     name: Extensions on the Framework's embedded server

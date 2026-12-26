@@ -5,7 +5,7 @@ Import the Keycloak Test Framework BOM that matches the selected server version.
 
 Select the matching server and admin suppliers for the adapter: `undertow-process` and `undertow-admin` for 15.0.2, or `quarkus-process` and `quarkus-admin` for 20–26.
 Configure the matching runtime artifact under `keycloak-test-runtime-maven-plugin` dependencies.
-Use Java 11 for the 15.0.2 server, Java 17 for 20–24, Java 21 for 25, or Java 25 for 26, while keeping the integration-test runner isolated from existing unit-test JVMs.
+Use Java 11 for the 15.0.2 server, Java 17 for 19–24, Java 17 or 21 for 25.0–26.4, or Java 17, 21 or 25 for 26.8, while keeping the integration-test runner isolated from existing unit-test JVMs.
 
 Annotate the class with `@ResetKeycloakState` from `io.github.wadahiro.keycloak.testframework.snapshot` for automatic reset.
 Inject `@InjectSnapshot Snapshot snapshot` only when explicit capture or restore operations are needed.

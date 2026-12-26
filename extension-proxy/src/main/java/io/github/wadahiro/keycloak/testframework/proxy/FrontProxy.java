@@ -133,7 +133,7 @@ public final class FrontProxy implements AutoCloseable {
                 server = HttpServer.create(address, 0);
             }
         } catch (IOException failure) {
-            client.close();
+            closeClient();
             executor.shutdownNow();
             throw new IllegalStateException("Unable to start the front proxy", failure);
         }
@@ -219,8 +219,18 @@ public final class FrontProxy implements AutoCloseable {
     @Override
     public void close() {
         server.stop(0);
-        client.close();
+        closeClient();
         executor.shutdownNow();
+    }
+
+    /** An HttpClient can be closed from Java 21 on; on Java 17 its threads end when it is collected. */
+    private void closeClient() {
+        if (!((Object) client instanceof AutoCloseable closeable)) return;
+        try {
+            closeable.close();
+        } catch (Exception failure) {
+            throw new IllegalStateException("Unable to close the front proxy's HTTP client", failure);
+        }
     }
 
     private void requireTls() {

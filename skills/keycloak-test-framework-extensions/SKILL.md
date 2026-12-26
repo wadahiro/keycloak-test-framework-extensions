@@ -3,7 +3,7 @@ name: keycloak-test-framework-extensions
 description: Use this repository's Keycloak Test Framework extensions to test browser login, SAML clients, OIDC/SAML identity brokering, LDAP federation, reverse-proxy headers, and isolated Keycloak runtimes with fast shared-state snapshots.
 license: Apache-2.0
 metadata:
-  runtime: JDK 25 runner with per-version isolated Keycloak server JDKs
+  runtime: JDK 17 or later runner with per-version isolated Keycloak server JDKs
 ---
 
 # Keycloak Test Framework extensions
@@ -19,8 +19,8 @@ Preserve the application's current Java target and unit-test runtime.
 
 This extension uses an unmodified modern Keycloak Test Framework in the runner JVM.
 It starts server runtimes in separate processes through the selected adapter: Undertow for Keycloak 15.0.2, and the official Quarkus bootstrap for Keycloak 20–26.
-Supported server runtimes are Keycloak 15.0.2 on Java 11; 19.0.3, 20.0.5, 21.0.2, 21.1.2, 22.0.5, 23.0.7 and 24.0.5 on Java 17; 25.0.6, 26.0.8 and 26.4.7 on Java 21; and 26.8.3 on Java 25.
-JDK 25 is the preferred runner; the extension bytecode targets Java 21.
+Supported server runtimes are Keycloak 15.0.2 on Java 11; 19.0.3, 20.0.5, 21.0.2, 21.1.2, 22.0.5, 23.0.7 and 24.0.5 on Java 17; 25.0.6, 26.0.8 and 26.4.7 on Java 21; and 26.8.3 on Java 25. 25.0.6, 26.0.8 and 26.4.7 also run on Java 17 (deprecated by Keycloak since 25), and 26.8.3 on Java 17 or 21.
+Maven and the tests need JDK 17 or later (JDK 25 is the preferred runner); the extension bytecode targets Java 17.
 Do not describe this as same-JVM embedded execution.
 
 ## Integrate
@@ -50,7 +50,7 @@ Use a disposable server and test realms rather than attaching to an operational 
 The Java extension implements server lifecycle, H2 configuration, and database/session restoration.
 The skill chooses supported options and writes consumer configuration; it should not reimplement those mechanisms with ad hoc XML patches or shell-managed background servers.
 
-Maven binds `keycloak-test-runtime:prepare` to `process-test-classes`. IDE JUnit launches must run that goal before launch so the generated descriptor is present on the test classpath. The IDE JUnit process uses JDK 25, while `KEYCLOAK_JAVA_HOME` selects the child server JDK.
+Maven binds `keycloak-test-runtime:prepare` to `process-test-classes`. IDE JUnit launches must run that goal before launch so the generated descriptor is present on the test classpath. The IDE JUnit process uses JDK 17 or later, while `KEYCLOAK_JAVA_HOME` selects the child server JDK.
 
 ## Verify the intended environment
 

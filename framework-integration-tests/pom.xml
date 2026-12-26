@@ -4,7 +4,7 @@
   <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.11.1-SNAPSHOT</version></parent>
   <artifactId>framework-integration-tests</artifactId>
   <description>The extensions on their own, with the Keycloak Test Framework's embedded server in the test JVM and no runtime adapter.</description>
-  <properties><maven.deploy.skip>true</maven.deploy.skip></properties>
+  <properties><maven.compiler.testRelease>21</maven.compiler.testRelease><maven.deploy.skip>true</maven.deploy.skip></properties>
   <dependencyManagement><dependencies><dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-bom</artifactId><version>${framework.version}</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-core</artifactId><scope>test</scope></dependency>

@@ -23,10 +23,10 @@ The extensions BOM also imports the Keycloak Test Framework BOM, so the extensio
 | --- | --- | --- | --- |
 | 15.0.2 | 11 | `keycloak-test-framework-undertow` | `keycloak-test-runtime-undertow15` |
 | 19.0.3, 20.0.5, 21.0.2, 21.1.2, 22.0.5, 23.0.7, 24.0.5 | 17 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus<major>` (`keycloak-test-runtime-quarkus21-0` for 21.0.2) |
-| 25.0.6, 26.0.8, 26.4.7 | 21 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus25`, `keycloak-test-runtime-quarkus26-0`, `keycloak-test-runtime-quarkus26-4` |
-| 26.8.3 | 25 | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus26` |
+| 25.0.6, 26.0.8, 26.4.7 | 21 (also 17) | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus25`, `keycloak-test-runtime-quarkus26-0`, `keycloak-test-runtime-quarkus26-4` |
+| 26.8.3 | 25 (also 17, 21) | `keycloak-test-framework-quarkus` | `keycloak-test-runtime-quarkus26` |
 
-The Undertow adapter targets Keycloak 15.0.2; the Quarkus adapter targets Keycloak 19–26. The Maven integration-test runner and Keycloak Test Framework use JDK 25. The server starts in a child JVM selected by the adapter's Java-home setting, so it can use the JDK supported by its Keycloak release.
+The Undertow adapter targets Keycloak 15.0.2; the Quarkus adapter targets Keycloak 19–26. Maven and the tests run on JDK 17 or later (the extensions are compiled for Java 17; this repository is built and tested with JDK 25). The server starts in a child JVM selected by the adapter's Java-home setting, on one of the JDKs listed for its Keycloak release, whatever JDK the tests run on (Keycloak has marked Java 17 deprecated since release 25). The embedded server runs in the test JVM, so there the tests' JDK is the server's.
 
 ## Configure Maven
 

@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.11.1-SNAPSHOT</version></parent>
   <artifactId>quarkus-integration-tests</artifactId>
-  <properties><maven.deploy.skip>true</maven.deploy.skip><visual.enabled>false</visual.enabled><visual.update>false</visual.update><visual.environment></visual.environment><visual.environment.mismatch>auto</visual.environment.mismatch></properties>
+  <properties><maven.compiler.testRelease>21</maven.compiler.testRelease><maven.deploy.skip>true</maven.deploy.skip><visual.enabled>false</visual.enabled><visual.update>false</visual.update><visual.environment></visual.environment><visual.environment.mismatch>auto</visual.environment.mismatch></properties>
   <dependencyManagement><dependencies><dependency><groupId>org.keycloak.testframework</groupId><artifactId>keycloak-test-framework-bom</artifactId><version>${framework.version}</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-quarkus</artifactId><version>${project.version}</version><scope>test</scope></dependency>

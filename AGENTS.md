@@ -2,6 +2,8 @@
 
 Use English for public documentation, skills, and code comments.
 The Maven launcher/integration runner uses JDK 25; the legacy Keycloak server and the example unit tests use JDK 11.
+Published artifacts must run on JDK 17: keep main sources free of newer APIs (`scripts/consumer-test.sh` checks this with `CONSUMER_JAVA_HOME`).
+Allow a server JDK for a runtime (`supported-java`) only when Keycloak states it supports it and the CI matrix runs it.
 Keep Framework source unmodified and dependencies out of Java 11 unit-test modules.
 Run `mvn verify` with `KEYCLOAK_JAVA_HOME` pointing at the JDK required by the selected Keycloak runtime, and `JAVA11_HOME` set when building the legacy unit-test modules.
 Do not describe process-managed execution as same-JVM embedded execution.

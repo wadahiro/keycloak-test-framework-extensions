@@ -7,15 +7,15 @@ No Keycloak installation or IDE plugin is required.
 
 ## Java versions
 
-Use JDK 25 for the IDE's JUnit process, which runs the modern Keycloak Test Framework and this extension.
+Use JDK 17 or later (for example 25) for the IDE's JUnit process, which runs the modern Keycloak Test Framework and this extension.
 Set `KEYCLOAK_JAVA_HOME` in the IDE run configuration to the JDK for the selected Keycloak version. The integration test module selects Chrome headless with `kc.test.browser=chrome-headless`:
 
 | Keycloak | `KEYCLOAK_JAVA_HOME` |
 | --- | --- |
 | 19.0.3 | JDK 17 |
 | 20.0.5–24.0.5 | JDK 17 |
-| 25.0.6, 26.0.8, 26.4.7 | JDK 21 |
-| 26.8.3 | JDK 25 |
+| 25.0.6, 26.0.8, 26.4.7 | JDK 21 or 17 |
+| 26.8.3 | JDK 25, 21 or 17 |
 
 This setting affects only the child Keycloak process.
 It does not change the JDK used by the IDE's JUnit process.
@@ -24,9 +24,9 @@ Keep existing Java 11 unit tests in their existing module and run configuration;
 ## IntelliJ IDEA
 
 1. Import the project as a Maven project and refresh Maven after changing dependencies.
-2. Set the project SDK (or the integration-test module SDK) to JDK 25.
+2. Set the project SDK (or the integration-test module SDK) to JDK 17 or later.
 3. Create a JUnit run configuration for the integration test class or package.
-4. Set the configuration's JRE to JDK 25.
+4. Set the configuration's JRE to the same JDK.
 5. Add `KEYCLOAK_JAVA_HOME` to the environment variables, pointing to the selected server JDK.
 6. Keep the working directory at the project root so relative test resources and Maven module paths resolve consistently.
 
@@ -36,9 +36,9 @@ In the JUnit run configuration’s **Before launch**, add a Maven goal for `-pl 
 ## Eclipse
 
 1. Import the project with **File > Import > Existing Maven Projects** and update the Maven project after changing dependencies.
-2. Set the workspace or integration-test project's installed JRE to JDK 25.
+2. Set the workspace or integration-test project's installed JRE to JDK 17 or later.
 3. Open **Run Configurations > JUnit** and create a launch for the test class or package.
-4. On the **JRE** tab, select JDK 25.
+4. On the **JRE** tab, select the same JDK.
 5. On the **Environment** tab, add `KEYCLOAK_JAVA_HOME` with the selected server JDK path.
 6. Run an Eclipse Maven Build launch for `-pl <integration-test-module> process-test-classes` before JUnit, or connect it through External Tools for automatic pre-launch execution.
 7. Keep the working directory at the project root.

@@ -60,8 +60,8 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
             RuntimeDescriptor runtime = RuntimeDescriptor.select(null);
             String keycloakVersion = runtime.version();
             warnOnce(runtime.untestedVersionWarning());
-            int serverJava = requiredJava(runtime);
-            verifyServerJava(javaHome, serverJava, keycloakVersion);
+            rejectNonQuarkus(keycloakVersion);
+            int serverJava = runtime.verifyServerJava(javaHome);
             System.getLogger(QuarkusProcessServer.class.getName()).log(System.Logger.Level.INFO,
                     "Starting Keycloak " + keycloakVersion + " on JDK " + serverJava);
             // The official Keycloak test framework builds callback URLs with its standard ports
@@ -135,7 +135,8 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
             process = builderProcess.start();
             input = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
             CompletableFuture<Void> ready = new CompletableFuture<>();
-            outputReader = Thread.ofPlatform().daemon().name("quarkus-bootstrap-output").start(() -> readOutput(ready, port));
+            outputReader = daemon("quarkus-bootstrap-output", () -> readOutput(ready, port));
+            outputReader.start();
             shutdownHook = new Thread(this::stop, "quarkus-bootstrap-shutdown");
             Runtime.getRuntime().addShutdownHook(shutdownHook);
             ready.get(180, TimeUnit.SECONDS);
@@ -326,12 +327,27 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
     private void assertReady() throws Exception {
         HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5));
         if (baseUrl.startsWith("https:")) builder.sslContext(trustAllContext());
-        try (HttpClient client = builder.build()) {
+        HttpClient client = builder.build();
+        try {
             var response = client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/realms/master"))
                     .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() != 200) throw new IOException("Keycloak readiness returned " + response.statusCode());
+        } finally {
+            close(client);
         }
     }
+
+    private static Thread daemon(String name, Runnable task) {
+        Thread thread = new Thread(task, name);
+        thread.setDaemon(true);
+        return thread;
+    }
+
+    /** An HttpClient can be closed from Java 21 on; on Java 17 its threads end when it is collected. */
+    private static void close(HttpClient client) throws Exception {
+        if ((Object) client instanceof AutoCloseable closeable) closeable.close();
+    }
+
 
     private static SSLContext trustAllContext() throws Exception {
         SSLContext context = SSLContext.getInstance("TLS");
@@ -385,19 +401,9 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
     private Path configuredJavaHome() {
         String configured = Config.get("kc.test.server.extension.quarkus.java.home", System.getenv("KEYCLOAK_JAVA_HOME"), String.class);
         if (configured == null || configured.isBlank()) {
-            throw new IllegalArgumentException("Set KEYCLOAK_JAVA_HOME or kc.test.server.extension.quarkus.java.home to JDK 25");
+            throw new IllegalArgumentException("Set KEYCLOAK_JAVA_HOME or kc.test.server.extension.quarkus.java.home to a JDK this Keycloak runs on");
         }
         return Path.of(configured);
-    }
-
-    private void verifyServerJava(Path javaHome, int requiredJava, String keycloakVersion) throws IOException {
-        Properties properties = new Properties();
-        try (var reader = Files.newBufferedReader(javaHome.resolve("release"))) {
-            properties.load(reader);
-        }
-        if (!properties.getProperty("JAVA_VERSION", "").replace("\"", "").startsWith(requiredJava + ".")) {
-            throw new IllegalArgumentException("Keycloak " + keycloakVersion + " Quarkus runtime requires JDK " + requiredJava + ": " + javaHome);
-        }
     }
 
     private static boolean timerProviderIsCliOption(String keycloakVersion) {
@@ -420,13 +426,11 @@ public final class QuarkusProcessServer implements KeycloakServer, ServerTimeBac
         }
     }
 
-    private int requiredJava(RuntimeDescriptor runtime) {
-        int major = Integer.parseInt(runtime.version().split("[.]", 2)[0]);
-        if (major < 19) {
-            throw new IllegalArgumentException("Quarkus bootstrap does not support Keycloak " + runtime.version()
+    private static void rejectNonQuarkus(String keycloakVersion) {
+        if (Integer.parseInt(keycloakVersion.split("[.]", 2)[0]) < 19) {
+            throw new IllegalArgumentException("Quarkus bootstrap does not support Keycloak " + keycloakVersion
                     + "; Keycloak 15 is not a Quarkus distribution");
         }
-        return runtime.javaFeature();
     }
 
     private static void verifyRuntimeClasspath(String classpath) {

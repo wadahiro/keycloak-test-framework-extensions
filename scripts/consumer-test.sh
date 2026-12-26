@@ -4,6 +4,7 @@
 # POM or jar, because they resolve the modules from their source POMs.
 #
 #   JAVA_HOME           JDK 25 (Maven and the Framework)
+#   CONSUMER_JAVA_HOME  JDK of the consumer projects, JAVA_HOME by default
 #   JDK11_HOME          JDK 11 (publishing build and the Keycloak 15 server)
 #   consumer-test.sh [embedded|quarkus|undertow15]...   (all by default)
 set -euo pipefail
@@ -27,7 +28,8 @@ cp -R "$source_repo/." "$work/consumer-repo/"
 rm -rf "$work/consumer-repo/io/github/wadahiro/keycloak/testframework"
 for project in "${projects[@]}"; do
   echo "== Consumer project: $project"
-  server_jdk=$JAVA_HOME
+  consumer_jdk=${CONSUMER_JAVA_HOME:-$JAVA_HOME}
+  server_jdk=$consumer_jdk
   extra=()
   if [ "$project" = undertow15 ]; then
     server_jdk=$JDK11_HOME
@@ -38,7 +40,7 @@ for project in "${projects[@]}"; do
   fi
   # A relative -f from another directory, on purpose: a server's own JVM then cannot find the project, nor its
   # <repositories>, so it must not need them to get what the extensions add to it.
-  (cd "$root" && KEYCLOAK_JAVA_HOME="$server_jdk" mvn -B -f "consumer-tests/$project/pom.xml" -Dmaven.repo.local="$work/consumer-repo" \
+  (cd "$root" && JAVA_HOME="$consumer_jdk" KEYCLOAK_JAVA_HOME="$server_jdk" mvn -B -f "consumer-tests/$project/pom.xml" -Dmaven.repo.local="$work/consumer-repo" \
     -Dextensions.repository="file://$work/published" -Dextensions.version="$version" -Dkeycloak.version="$keycloak" \
     ${extra[@]+"${extra[@]}"} clean verify)
 done

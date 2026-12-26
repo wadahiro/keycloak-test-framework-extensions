@@ -39,7 +39,7 @@ The example above selects the Quarkus adapter. For Keycloak 15.0.2, use the Unde
 `[0,)` selects the latest published release; use `mvn -U` to refresh repository metadata, or set a fixed version for repeatable builds.
 Each adapter selects its `server` and `keycloak` suppliers by default; set those properties only to override that choice.
 
-Set the selected server JDK: Java 11 for 15.0.2, Java 17 for 19–24, Java 21 for 25, or Java 25 for 26.
+Set the selected server JDK: Java 11 for 15.0.2, Java 17 for 19–24, Java 17 or 21 for 25.0–26.4, or Java 17, 21 or 25 for 26.8.
 Configure the matching runtime adapter as a dependency of `keycloak-test-runtime-maven-plugin`; see [runtime setup](runtime-plugin.md). Use one runtime per integration-test module; its artifact selects the Keycloak version.
 `kc.test.server.extension.quarkus.work` or `kc.test.server.extension.undertow.work` optionally selects the directory retaining child process logs and run files. Maven keeps the resolved server libraries in the local repository.
 Admin credentials default to `admin` for both adapters.

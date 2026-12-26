@@ -41,7 +41,8 @@
     </modules>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>21</maven.compiler.release>
+        <!-- What users compile and run tests with: Keycloak supports JDK 17, so the published artifacts must load on it. -->
+        <maven.compiler.release>17</maven.compiler.release>
         <framework.version>26.8.3</framework.version>
         <asm.version>9.9</asm.version>
         <!-- The Quarkus the provider clock build step is compiled against; it also runs on the older releases. -->

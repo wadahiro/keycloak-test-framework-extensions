@@ -34,6 +34,9 @@ public class PlaywrightLoginIT {
     @InjectOidcClient
     OidcClient app;
 
+    @InjectOidcClient(ref = "headless", browser = io.github.wadahiro.keycloak.testframework.browser.BrowserEngine.NONE)
+    OidcClient headless;
+
     @InjectPlaywright
     ManagedPlaywright pw;
 
@@ -108,8 +111,49 @@ public class PlaywrightLoginIT {
     }
 
     @Test
-    void frameworkBrowserMethodsFailClearlyWithoutSelenium() {
-        IllegalStateException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, app::openLoginForm);
+    @Order(6)
+    void theFrameworksLoginMethodsRunInThePlaywrightSession() {
+        var response = app.doLogin("alice", "secret");
+        assertNotNull(app.doAccessTokenRequest(response.getCode()).getAccessToken());
+        assertFalse(pw.context().cookies().isEmpty(), "the login did not run in the injected Playwright session");
+        assertNotNull(app.loginForm().doLoginWithCookie().getCode(), "the signed-in browser got no code");
+        var signedIn = org.junit.jupiter.api.Assertions.assertThrows(AssertionError.class,
+                () -> app.doLogin("alice", "secret"));
+        assertTrue(signedIn.getMessage().contains("doLoginWithCookie"), signedIn.getMessage());
+    }
+
+    @Test
+    @Order(9)
+    void theLoginUrlBuilderSignsInTooAndFormPostIsRefused() {
+        assertNotNull(app.loginForm().doLogin("alice", "secret").getCode());
+        app.config().responseMode("form_post");
+        try {
+            org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, app::openLoginForm);
+            org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, app::parseLoginResponse);
+        } finally {
+            app.config().responseMode(null);
+        }
+    }
+
+    @Test
+    @Order(7)
+    void aWrongPasswordFailsTheFrameworksLogin() {
+        org.junit.jupiter.api.Assertions.assertThrows(AssertionError.class, () -> app.doLogin("alice", "wrong"));
+    }
+
+    @Test
+    @Order(8)
+    void theFrameworkOpensItsPagesInThePlaywrightSession() {
+        app.openRegistrationForm();
+        assertTrue(pw.page().url().contains("/registrations"), pw.page().url());
+        app.openLogoutForm();
+        assertTrue(pw.page().url().contains("/logout"), pw.page().url());
+    }
+
+    @Test
+    void aClientWithoutABrowserStillFailsClearly() {
+        IllegalStateException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                headless::openLoginForm);
         assertTrue(e.getMessage().contains("using(session)"), e.getMessage());
     }
 }

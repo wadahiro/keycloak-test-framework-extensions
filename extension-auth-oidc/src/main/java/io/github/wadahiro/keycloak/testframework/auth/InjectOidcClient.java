@@ -36,7 +36,7 @@ public @interface InjectOidcClient {
      * The browser that {@link OidcClient#startLogin()} drives: the test's Playwright session by default, the
      * Framework's Selenium browser for tests that use its page objects, or none when logins run through
      * {@link OidcClient#using}. Only the requested browser is started. Framework browser methods of the client, such as
-     * {@code openLoginForm()}, need {@link BrowserEngine#SELENIUM}.
+     * {@code doLogin()}, run in that browser too; with {@link BrowserEngine#NONE} they fail.
      */
     BrowserEngine browser() default BrowserEngine.PLAYWRIGHT;
 

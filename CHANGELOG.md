@@ -1,3 +1,14 @@
+## [0.12.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.11.0...v0.12.0) (2026-12-27)
+
+### Features
+
+* make providers that read the system clock follow ServerTime ([6ef8b4d](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/6ef8b4d99e02306e3b1d967dbafcf066fa00b2c1))
+* support projects on JDK 17 and choose the server's JDK ([6de927e](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/6de927e385456d1ebdd0dfd7a3de21defa2f8d43))
+
+### Bug Fixes
+
+* select the adapter's admin client whatever the classpath order ([5b0f70f](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/5b0f70fe5b22d2192955522bc9744a7db4e9e4ec))
+
 ## [0.11.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.10.0...v0.11.0) (2026-12-25)
 
 ### Features

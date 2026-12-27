@@ -20,10 +20,13 @@ public interface BrowserSession {
     /** Blocks until the current URL satisfies the condition; throws AssertionError naming the last URL on timeout. */
     void waitForUrl(Predicate<String> condition, Duration timeout);
 
-    /** Waits for the first matching element to be visible, then types the value into it, replacing its content. */
+    /**
+     * Waits for the first matching element to be visible, then types the value into it, replacing its content; throws
+     * AssertionError naming the URL when that fails.
+     */
     void fill(String cssSelector, String value);
 
-    /** Waits for the first matching element to be visible, then clicks it. */
+    /** Waits for the first matching element to be visible, then clicks it; throws AssertionError like {@link #fill}. */
     void click(String cssSelector);
 
     /** The current value of the form field matched by {@code cssSelector}. */

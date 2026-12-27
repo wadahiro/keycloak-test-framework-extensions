@@ -53,7 +53,12 @@ public final class PlaywrightBrowserSession implements BrowserSession {
 
     @Override
     public void fill(String cssSelector, String value) {
-        page.get().locator(cssSelector).first().fill(value);
+        Page p = page.get();
+        try {
+            p.locator(cssSelector).first().fill(value);
+        } catch (PlaywrightException e) {
+            throw new AssertionError("Could not fill '" + cssSelector + "' on " + p.url(), e);
+        }
     }
 
     @Override
@@ -63,7 +68,12 @@ public final class PlaywrightBrowserSession implements BrowserSession {
 
     @Override
     public void click(String cssSelector) {
-        page.get().locator(cssSelector).first().click();
+        Page p = page.get();
+        try {
+            p.locator(cssSelector).first().click();
+        } catch (PlaywrightException e) {
+            throw new AssertionError("Could not click '" + cssSelector + "' on " + p.url(), e);
+        }
     }
 
     @Override

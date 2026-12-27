@@ -84,6 +84,22 @@ public class PlaywrightLoginIT {
         first.locator("#username").waitFor();
     }
 
+    @Test
+    @Order(4)
+    void aThemeThatKeepsOnlyTheFieldNamesNeedsNoSetup() {
+        var page = pw.page();
+        // The stock page without the ids, as a custom theme that names its elements differently would serve it.
+        page.route("**/protocol/openid-connect/auth**", route -> {
+            var response = route.fetch();
+            String html = response.text().replaceAll("\\sid=\"(username|password|kc-login)\"", "");
+            route.fulfill(new com.microsoft.playwright.Route.FulfillOptions().setResponse(response).setBody(html));
+        });
+        page.navigate(app.loginForm().build());
+        assertEquals(0, page.locator("#username, #password, #kc-login").count(), "the ids were not removed");
+        KeycloakPages.login(page, "alice", "secret");
+        assertTrue(AuthorizationResponse.await(PlaywrightBrowserSession.of(page), app.getRedirectUri()).isSuccess());
+    }
+
     public static class PwRealm implements RealmConfig {
         @Override
         public RealmBuilder configure(RealmBuilder realm) {

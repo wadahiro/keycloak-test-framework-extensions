@@ -1,20 +1,58 @@
 package io.github.wadahiro.keycloak.testframework.browser;
 
-/** Keycloak's own login form (the selectors exist from Keycloak 15 to 26), driven through any {@link BrowserSession}. */
+/**
+ * Keycloak's own login pages (Keycloak 15 to 26), driven through any {@link BrowserSession}.
+ *
+ * <p>A control is found by the id of the stock theme ({@code #username}, {@code #password}, {@code #otp},
+ * {@code #kc-login}) or, when that is not visible, by its form name ({@code username}, {@code password},
+ * {@code otp}, {@code login}), so a custom theme that keeps either needs no setup. Keycloak's authenticators read the
+ * field names, which themes therefore keep; the button name is only what the stock theme uses. Of each selector only
+ * the first matching element is considered. For any other page, drive it with the {@link BrowserSession}, or with the
+ * engine's own API through {@link BrowserSession#unwrap}.</p>
+ */
 public final class KeycloakLogin {
     private KeycloakLogin() {}
 
-    /** Fills {@code #username} and {@code #password} and clicks {@code #kc-login}. */
+    private static final String[] USERNAME = {"#username", "input[name=username]"};
+    private static final String[] PASSWORD = {"#password", "input[name=password]"};
+    private static final String[] OTP = {"#otp", "input[name=otp]"};
+    private static final String[] SUBMIT = {"#kc-login", "input[name=login]", "button[name=login]"};
+
+    /** Fills the user name and password and submits the form. */
     public static void submit(BrowserSession session, String username, String password) {
-        session.fill("#username", username);
-        session.fill("#password", password);
-        session.click("#kc-login");
+        session.fill(find(session, USERNAME), username);
+        password(session, password);
     }
 
-    /** Fills {@code #password} and submits, for the page that asks for the password alone after another step. */
+    /** Fills the password and submits, for the page that asks for the password alone after another step. */
     public static void password(BrowserSession session, String password) {
-        session.fill("#password", password);
-        session.click("#kc-login");
+        session.fill(find(session, PASSWORD), password);
+        session.click(find(session, SUBMIT));
+    }
+
+    /** Waits for the first of {@code candidates}, in that order of preference, to be visible. */
+    private static String find(BrowserSession session, String[] candidates) {
+        long deadline = System.nanoTime() + BrowserSession.DEFAULT_TIMEOUT.toNanos();
+        RuntimeException failure = null;
+        do {
+            for (String candidate : candidates) {
+                try {
+                    if (session.isVisible(candidate)) return candidate;
+                } catch (RuntimeException e) {
+                    failure = e; // the page is being replaced
+                }
+            }
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("None of " + String.join(", ", candidates) + " was visible within "
+                + BrowserSession.DEFAULT_TIMEOUT + " on " + session.currentUrl()
+                + ". KeycloakLogin drives Keycloak's own login pages; for a custom theme or screen, use the browser "
+                + "session (flow.browser()) or the engine's API (flow.browser().unwrap(Page.class)).", failure);
     }
 
     /**
@@ -39,16 +77,16 @@ public final class KeycloakLogin {
      * and submits. A code this secret has already submitted is never sent twice (see {@link #configureOtp}).
      */
     public static void otp(BrowserSession session, String base32Secret) {
-        session.waitForVisible("#otp", BrowserSession.DEFAULT_TIMEOUT);
-        session.fill("#otp", nextCode(base32Secret, Totp.decodeBase32(base32Secret)));
-        session.click("#kc-login");
+        String field = find(session, OTP);
+        session.fill(field, nextCode(base32Secret, Totp.decodeBase32(base32Secret)));
+        session.click(find(session, SUBMIT));
     }
 
     /** Like {@link #otp}, for a secret stored as plain text by {@code UserBuilder.totpSecret(String)}. */
     public static void otpFromText(BrowserSession session, String secret) {
-        session.waitForVisible("#otp", BrowserSession.DEFAULT_TIMEOUT);
-        session.fill("#otp", nextCode(secret, secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        session.click("#kc-login");
+        String field = find(session, OTP);
+        session.fill(field, nextCode(secret, secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        session.click(find(session, SUBMIT));
     }
 
     /**

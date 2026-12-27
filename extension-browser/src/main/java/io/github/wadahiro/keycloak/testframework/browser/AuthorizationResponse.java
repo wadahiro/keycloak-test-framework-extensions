@@ -9,8 +9,8 @@ import java.util.Map;
 
 /**
  * An OAuth/OIDC authorization response read from the browser URL after the redirect to the client. The Framework's
- * {@code oauth.parseLoginResponse()} reads the Selenium driver and cannot see another engine; this works with any
- * {@link BrowserSession}. Pass the code on to {@code oauth.doAccessTokenRequest(code)}, which is plain HTTP.
+ * {@code oauth.parseLoginResponse()} reads the Selenium driver (or, on the injected OIDC client, that client's own
+ * session); this works with any {@link BrowserSession}. Pass the code on to {@code oauth.doAccessTokenRequest(code)}, which is plain HTTP.
  */
 public record AuthorizationResponse(Map<String, String> parameters) {
 

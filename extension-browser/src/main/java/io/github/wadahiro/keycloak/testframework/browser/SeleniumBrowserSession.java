@@ -9,6 +9,7 @@ import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -49,9 +50,13 @@ public final class SeleniumBrowserSession implements BrowserSession {
 
     @Override
     public void fill(String cssSelector, String value) {
-        WebElement element = visible(cssSelector);
-        element.clear();
-        element.sendKeys(value);
+        try {
+            WebElement element = visible(cssSelector);
+            element.clear();
+            element.sendKeys(value);
+        } catch (WebDriverException e) {
+            throw new AssertionError("Could not fill '" + cssSelector + "' on " + currentUrl(), e);
+        }
     }
 
     @Override
@@ -61,7 +66,11 @@ public final class SeleniumBrowserSession implements BrowserSession {
 
     @Override
     public void click(String cssSelector) {
-        visible(cssSelector).click();
+        try {
+            visible(cssSelector).click();
+        } catch (WebDriverException e) {
+            throw new AssertionError("Could not click '" + cssSelector + "' on " + currentUrl(), e);
+        }
     }
 
     private WebElement visible(String cssSelector) {

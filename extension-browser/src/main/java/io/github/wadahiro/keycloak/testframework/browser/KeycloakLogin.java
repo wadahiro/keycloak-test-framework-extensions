@@ -1,13 +1,16 @@
 package io.github.wadahiro.keycloak.testframework.browser;
 
+import java.util.Arrays;
+
 /**
  * Keycloak's own login pages (Keycloak 15 to 26), driven through any {@link BrowserSession}.
  *
  * <p>A control is found by the id of the stock theme ({@code #username}, {@code #password}, {@code #otp},
  * {@code #kc-login}) or, when that is not visible, by its form name ({@code username}, {@code password},
  * {@code otp}, {@code login}), so a custom theme that keeps either needs no setup. Keycloak's authenticators read the
- * field names, which themes therefore keep; the button name is only what the stock theme uses. Of each selector only
- * the first matching element is considered. For any other page, drive it with the {@link BrowserSession}, or with the
+ * field names, which themes therefore keep. The button name is only what the stock theme uses: without it, the first
+ * submit button that has neither a {@code name} nor a {@code formaction}, in the form that holds the field just filled,
+ * is pressed. Named buttons (resend, cancel) are left alone. Of each selector only the first matching element is considered. For any other page, drive it with the {@link BrowserSession}, or with the
  * engine's own API through {@link BrowserSession#unwrap}.</p>
  */
 public final class KeycloakLogin {
@@ -26,8 +29,19 @@ public final class KeycloakLogin {
 
     /** Fills the password and submits, for the page that asks for the password alone after another step. */
     public static void password(BrowserSession session, String password) {
-        session.fill(find(session, PASSWORD), password);
-        session.click(find(session, SUBMIT));
+        String field = find(session, PASSWORD);
+        session.fill(field, password);
+        clickSubmit(session, field);
+    }
+
+    private static void clickSubmit(BrowserSession session, String field) {
+        // A button that carries a name or its own action is a different request (resend, cancel), not the plain submit.
+        String form = "form:has(" + field + ") ";
+        String plain = ":not([name]):not([formaction])";
+        String[] candidates = Arrays.copyOf(SUBMIT, SUBMIT.length + 1);
+        candidates[SUBMIT.length] = form + "button:not([type=button]):not([type=reset])" + plain + ", "
+                + form + "input[type=submit]" + plain;
+        session.click(find(session, candidates));
     }
 
     /** Waits for the first of {@code candidates}, in that order of preference, to be visible. */
@@ -79,14 +93,14 @@ public final class KeycloakLogin {
     public static void otp(BrowserSession session, String base32Secret) {
         String field = find(session, OTP);
         session.fill(field, nextCode(base32Secret, Totp.decodeBase32(base32Secret)));
-        session.click(find(session, SUBMIT));
+        clickSubmit(session, field);
     }
 
     /** Like {@link #otp}, for a secret stored as plain text by {@code UserBuilder.totpSecret(String)}. */
     public static void otpFromText(BrowserSession session, String secret) {
         String field = find(session, OTP);
         session.fill(field, nextCode(secret, secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        session.click(find(session, SUBMIT));
+        clickSubmit(session, field);
     }
 
     /**

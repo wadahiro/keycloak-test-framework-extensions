@@ -17,7 +17,7 @@ Find the message, apply the fix, and rerun. If nothing matches, read the server 
 | Message contains | Fix |
 | --- | --- |
 | `None of #username, input[name=username] was visible` (or password, OTP, button) | A custom theme or authenticator, or a different screen than expected. Look at the URL and the trace, then drive the screen: [browser login](browser-login.md). |
-| `Could not fill`, `Could not click` | The selector matched nothing visible on the named URL. |
+| `Could not fill`, `Could not click` | The selector matched nothing visible on the named URL, or the button stayed disabled. If the page enables it on leaving a field, drive the screen and `press("Tab")` before the click. |
 | `redirected to the client without showing a login form` | An SSO session already exists. End the user's sessions, or use `loginForm().doLoginWithCookie()`. |
 | `Could not start Playwright browser` | Run the [install command](browser-login.md#artifacts-and-browser-installation), which the message also prints. |
 | `need Chromium` | A virtual passkey works only with `kctf.playwright.browser=chromium`. |

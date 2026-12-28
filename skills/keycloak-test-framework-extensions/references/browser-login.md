@@ -1,7 +1,5 @@
 # Browser login (OIDC and SAML)
 
-Real-browser login, required actions, registration, password reset and OTP.
-
 Complete tests: [OidcLoginIT](../assets/OidcLoginIT.java) and [SamlLoginIT](../assets/SamlLoginIT.java). The POMs in [setup](setup.md) include their artifacts.
 
 Contents: [install](#artifacts-and-browser-installation), [clients](#clients-and-login-flows), [SAML](#saml), [custom screens](#custom-themes-and-custom-screens), [OTP](#otp-mail-codes-and-passkeys), [Playwright](#playwright-sessions), [settings](#failure-artefacts-and-settings).
@@ -70,8 +68,9 @@ IdP-initiated login uses the client's `saml_idp_initiated_sso_url_name` (set in 
 ## Custom themes and custom screens
 
 `flow.login`, `doLogin` and `KeycloakPages.login(page, user, password)` drive Keycloak's login pages.
-They find a control by the stock id or the form name (`username`, `password`, `otp`, `login`), so a theme that keeps either needs nothing.
-For other names or a custom authenticator there is no setting; drive the screen yourself:
+They find a control by the stock id or the form name (`username`, `password`, `otp`, `login`), else press the filled form's submit button that has no `name`.
+On Playwright, a button enabled only on leaving a field (or on `keyup`) fails.
+For that, other names or a custom authenticator, drive the screen:
 
 ```java
 var browser = flow.browser();

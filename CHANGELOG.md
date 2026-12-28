@@ -1,3 +1,9 @@
+## [0.13.1](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.13.0...v0.13.1) (2026-12-28)
+
+### Bug Fixes
+
+* press the submit button of themes that give it no id or name ([ead0235](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/ead02357b204cf2a7c0ca4d00536f22d18e6939b))
+
 ## [0.13.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.12.0...v0.13.0) (2026-12-28)
 
 ### ⚠ BREAKING CHANGES

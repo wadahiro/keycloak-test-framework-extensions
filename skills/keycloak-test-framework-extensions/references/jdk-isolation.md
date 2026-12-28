@@ -1,5 +1,7 @@
 # Maven and JDK isolation
 
+Determine three JDKs before changing anything: the production server's, the existing unit tests' and the integration-test runner's. Preserve the application's Java target and unit-test runtime.
+
 ## Recommended layout
 
 - SPI/provider module: compile against the intended Keycloak SPI version and preserve its supported Java target and unit-test runtime.
@@ -12,7 +14,7 @@ If a legacy provider has tests that require its old Keycloak APIs, keep those te
 The Maven launcher JVM, compiler JVM, test JVM, and Keycloak JVM can be different.
 `maven.compiler.release=11` selects language/API/bytecode compatibility; it does not change the JVM running unit tests.
 
-The executable example in `examples/java11-unit-tests/pom.xml` pins both javac and Surefire to `KEYCLOAK_JAVA_HOME`:
+A Java 11 unit-test module pins both javac and Surefire to `unit.java.home`, a property you define (for example `${env.JAVA11_HOME}`):
 
 ```xml
 <plugin>
@@ -21,13 +23,13 @@ The executable example in `examples/java11-unit-tests/pom.xml` pins both javac a
   <configuration>
     <release>11</release>
     <fork>true</fork>
-    <executable>${keycloak.java.home}/bin/javac</executable>
+    <executable>${unit.java.home}/bin/javac</executable>
   </configuration>
 </plugin>
 <plugin>
   <groupId>org.apache.maven.plugins</groupId>
   <artifactId>maven-surefire-plugin</artifactId>
-  <configuration><jvm>${keycloak.java.home}/bin/java</jvm></configuration>
+  <configuration><jvm>${unit.java.home}/bin/java</jvm></configuration>
 </plugin>
 ```
 
@@ -35,38 +37,18 @@ An existing project using Maven Toolchains can retain it instead.
 Choose a compiler toolchain and a Surefire/Failsafe JVM explicitly; do not replace unrelated user-wide toolchain settings.
 Keep Java 11's older JUnit version in that module; the modern Framework brings its own newer test dependencies to the integration module.
 
-## Commands in this repository
+## Commands
 
-Set `JAVA_HOME` to JDK 17 or later and `KEYCLOAK_JAVA_HOME` to the selected server JDK (Java 11, 17, 21, or 25).
-With mise, install missing versions only when needed:
-
-```sh
-mise trust
-mise install java@temurin-25 java@temurin-11
-export JAVA_HOME="$(mise where java@temurin-25)"
-export KEYCLOAK_JAVA_HOME="$(mise where java@temurin-11)" # Set 17, 21, or 25 for newer Keycloak runtimes.
-mvn test
-mvn verify
-```
-
-`test` runs the example unit test on Java 11; Failsafe does not start Keycloak until `verify`.
-The integration module still compiles its test sources during `test`, so a whole-reactor build uses the modern Maven launcher.
-To run only the existing Java 11 unit-test module, select it explicitly:
-
-```sh
-mvn -pl examples/java11-unit-tests test
-```
-
-This repository's unit test asserts Java 11 and absence of the Framework from its classpath.
-Integration tests assert the selected Keycloak version and server JDK, a modern runner, and server reuse.
-The extension checks the configured server JDK's release metadata before launching it.
+Run Maven with `JAVA_HOME` set to the runner JDK (17 or later) and `KEYCLOAK_JAVA_HOME` set to the server JDK.
+`mvn test` runs the unit tests; Failsafe starts Keycloak only at `verify`.
+The integration module compiles its test sources during `test`, so run a whole-reactor build with the modern launcher.
+To run only the existing unit tests, select their module: `mvn -pl <module> test`.
 
 ## CI
 
-Install the selected server JDK first and save its path as `KEYCLOAK_JAVA_HOME`, then select Java 17 or later as the Maven launcher.
-Set `JAVA11_HOME` separately when the existing Java 11 module needs a dedicated compiler or test JVM.
+Install the server JDK first and save its path as `KEYCLOAK_JAVA_HOME`, then select the launcher JDK.
+Set `JAVA11_HOME` separately when a Java 11 module needs its own compiler or test JVM.
 Do not overwrite either saved path when switching `JAVA_HOME`.
-The repository workflow demonstrates this order.
 
 ## IntelliJ IDEA and Eclipse
 

@@ -3,20 +3,7 @@
 `ServerTime` moves Keycloak's clock and runs Keycloak's scheduled tasks on demand.
 The same test code works on the Framework's embedded server, on Keycloak 19 to 26 through the Quarkus adapter and on Keycloak 15.0.2 through the Undertow adapter, so it does not change when you upgrade Keycloak.
 
-The adapters bring the API with them. On the embedded server, add `keycloak-test-framework-server-time` with test scope.
-
-```java
-@InjectServerTime
-ServerTime time;
-
-@Test
-void expiredEventsAreRemoved() {
-    // ... record events in a realm that expires them after 60 seconds ...
-    time.set(Duration.ofHours(1));
-    time.runScheduledTask("ClearExpiredEvents");
-    assertTrue(realm.admin().getEvents().isEmpty());
-}
-```
+Setup, an example, the `ServerTime` API and the things to watch are in [the providers reference](../skills/keycloak-test-framework-extensions/references/providers.md#server-time-and-scheduled-tasks). This guide explains what moves with the clock and what does not.
 
 ## Moving the clock
 

@@ -6,32 +6,8 @@ The plugin writes their absolute paths to `target/test-classes/META-INF/keycloak
 The Quarkus extension reads that descriptor and uses the official Quarkus bootstrap APIs to start Keycloak 19–26 in a separate JVM.
 The Undertow adapter uses the same prepared classpath to start Keycloak 15.0.2 through its version-specific bootstrap.
 
-After importing the extensions BOM and defining `keycloak-test-framework-extensions.version` as shown in [Getting started](getting-started.md), add the runtime Maven plugin to the build.
-The plugin and its runtime artifact are not managed as project dependencies by the BOM, so use that same property for both versions.
-
-```xml
-<plugin>
-    <groupId>io.github.wadahiro.keycloak.testframework</groupId>
-    <artifactId>keycloak-test-runtime-maven-plugin</artifactId>
-    <version>${keycloak-test-framework-extensions.version}</version>
-    <executions>
-        <execution>
-            <id>prepare-keycloak-runtime</id>
-            <phase>process-test-classes</phase>
-            <goals>
-                <goal>prepare</goal>
-            </goals>
-        </execution>
-    </executions>
-    <dependencies>
-        <dependency>
-            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-runtime-quarkus26</artifactId>
-            <version>${keycloak-test-framework-extensions.version}</version>
-        </dependency>
-    </dependencies>
-</plugin>
-```
+[pom-adapter.xml](../skills/keycloak-test-framework-extensions/assets/pom-adapter.xml) is a complete POM with the runtime Maven plugin.
+The plugin and its runtime artifact are not managed as project dependencies by the BOM, so they take the same `keycloak-test-framework-extensions.version` property as the BOM import.
 
 Use `keycloak-test-runtime-quarkus<major>` with the Quarkus extension for Keycloak 19–26.
 Do not add the runtime artifact to the project dependencies.

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An older Keycloak through a runtime adapter; the server runs in a child JVM. Run with KEYCLOAK_JAVA_HOME set to the
+     server's JDK and mvn verify. Keep this module separate from SPI sources. See references/setup.md for the artifacts
+     of each release. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>example</groupId>
+    <artifactId>keycloak-integration-tests</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Replace with a release number such as 1.2.3, from
+             https://github.com/wadahiro/keycloak-test-framework-extensions/releases. Maven does not resolve a
+             version range in an imported BOM. -->
+        <keycloak-test-framework-extensions.version>SET_A_RELEASE</keycloak-test-framework-extensions.version>
+        <keycloak-test-framework-extensions.repository>https://raw.githubusercontent.com/wadahiro/keycloak-test-framework-extensions/mvn-repo</keycloak-test-framework-extensions.repository>
+        <!-- Keycloak 24.0.5. For 15.0.2 use keycloak-test-framework-undertow and keycloak-test-runtime-undertow15. -->
+        <keycloak-test-adapter.artifact>keycloak-test-framework-quarkus</keycloak-test-adapter.artifact>
+        <keycloak-test-runtime.artifact>keycloak-test-runtime-quarkus24</keycloak-test-runtime.artifact>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>keycloak-test-framework-extensions</id>
+            <url>${keycloak-test-framework-extensions.repository}</url>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+    </repositories>
+    <pluginRepositories>
+        <pluginRepository>
+            <id>keycloak-test-framework-extensions</id>
+            <url>${keycloak-test-framework-extensions.repository}</url>
+            <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+    </pluginRepositories>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Also imports the matching Keycloak Test Framework BOM. -->
+            <dependency>
+                <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+                <artifactId>keycloak-test-framework-extensions-bom</artifactId>
+                <version>${keycloak-test-framework-extensions.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>${keycloak-test-adapter.artifact}</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Keep the extensions the tests use, and add others the same way: ldap, proxy, snapshot, ... -->
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-auth-oidc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-saml</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-broker</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-playwright</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+            <artifactId>keycloak-test-framework-mail</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.0</version>
+            </plugin>
+            <plugin>
+                <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+                <artifactId>keycloak-test-runtime-maven-plugin</artifactId>
+                <version>${keycloak-test-framework-extensions.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-keycloak-runtime</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>prepare</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <dependencies>
+                    <!-- Selects the Keycloak release. -->
+                    <dependency>
+                        <groupId>io.github.wadahiro.keycloak.testframework</groupId>
+                        <artifactId>${keycloak-test-runtime.artifact}</artifactId>
+                        <version>${keycloak-test-framework-extensions.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.5.4</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <argLine>-Djava.util.logging.manager=org.jboss.logmanager.LogManager</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

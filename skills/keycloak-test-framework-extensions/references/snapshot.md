@@ -1,27 +1,75 @@
 # Snapshot reset
 
-Use `keycloak-test-framework-undertow` for Keycloak 15.0.2 or `keycloak-test-framework-quarkus` for Keycloak 20–26, with test scope in an isolated integration-test module.
-Import the Keycloak Test Framework BOM that matches the selected server version.
+Snapshot reset restores the Keycloak database and caches to a class-level baseline after each test method. Use it when tests change users, clients or realm settings and you do not want to write cleanup code.
 
-Select the matching server and admin suppliers for the adapter: `undertow-process` and `undertow-admin` for 15.0.2, or `quarkus-process` and `quarkus-admin` for 20–26.
-Configure the matching runtime artifact under `keycloak-test-runtime-maven-plugin` dependencies.
-Use Java 11 for the 15.0.2 server, Java 17 for 19–24, Java 17 or 21 for 25.0–26.4, or Java 17, 21 or 25 for 26.8, while keeping the integration-test runner isolated from existing unit-test JVMs.
+With a runtime adapter it is included; on the embedded server add `keycloak-test-framework-snapshot` (test scope, see [setup](setup.md)). The distribution and remote servers are not supported. Snapshots work with the H2 database only, so do not select another with `option("db", ...)`.
 
-Annotate the class with `@ResetKeycloakState` from `io.github.wadahiro.keycloak.testframework.snapshot` for automatic reset.
-Inject `@InjectSnapshot Snapshot snapshot` only when explicit capture or restore operations are needed.
-Keep fixture resources CLASS; METHOD resources, GLOBAL stateful resources, and JUnit parallel execution are rejected.
-A baseline is captured after declarative resources and Framework `@TestSetup` complete, then restored after user `@AfterEach`, before the next `@BeforeEach`.
-`capture()` replaces the class baseline; `restore()` can reset immediately within a method.
-Do not call managed-resource `dirty()` or perform schema changes while using this mode.
-Prefer direct admin operations over `WithCleanup` helpers to avoid extra per-method admin-API cleanup calls.
+## Example
 
-Java classes own database-specific row copy, prepared-batch restore, cache handling, request/timer barriers, and process lifecycle.
-The skill configures these mechanisms; do not implement competing reset scripts.
-The whole disposable database is restored, including master and unrelated realms.
-Injected resources implementing `SnapshotParticipant`, including the UnboundID LDAP fixture, capture and restore with the database baseline.
-User/client sessions present at capture are deep-copied and restored, while later sessions disappear.
-Time is not rewound; external resources and arbitrary provider state are not restored unless a managed resource implements `SnapshotParticipant`.
-Wait for asynchronous work to finish; reset failure stops the child and requires a fresh server/test JVM.
+```java
+import io.github.wadahiro.keycloak.testframework.snapshot.ResetKeycloakState;
+import org.junit.jupiter.api.Test;
+import org.keycloak.testframework.annotations.InjectRealm;
+import org.keycloak.testframework.annotations.KeycloakIntegrationTest;
+import org.keycloak.testframework.injection.LifeCycle;
+import org.keycloak.testframework.realm.ManagedRealm;
+import org.keycloak.testframework.realm.RealmBuilder;
+import org.keycloak.testframework.realm.RealmConfig;
+import org.keycloak.testframework.realm.UserBuilder;
 
-The public test API is independent of the database backend; current runtime implementations use H2.
-Validate the selected profile with `mvn -Pkeycloak26 -pl quarkus-integration-tests -am verify` or `mvn -Pundertow15 -pl undertow-integration-tests -am verify`.
+@KeycloakIntegrationTest
+@ResetKeycloakState
+public class ExampleIT {
+    @InjectRealm(lifecycle = LifeCycle.CLASS, config = Fixture.class)
+    ManagedRealm realm;
+
+    public static class Fixture implements RealmConfig {
+        @Override
+        public RealmBuilder configure(RealmBuilder builder) {
+            return builder.users(UserBuilder.create("alice").enabled(true).password("password"));
+        }
+    }
+
+    @Test
+    void changeSomething() {
+        var user = realm.admin().users().search("alice").get(0);
+        user.setFirstName("changed");
+        realm.admin().users().get(user.getId()).update(user);
+        // The original data returns after this method.
+    }
+}
+```
+
+No further JUnit extension registration is needed. To replace the baseline once per class, call `snapshot.capture()` at the end of `@TestSetup`. The baseline is captured after the declarative resources and `@TestSetup`, and restored after the test, `@AfterEach` and the Framework's cleanup.
+
+## API
+
+All types are in `io.github.wadahiro.keycloak.testframework.snapshot`.
+
+| Type | Use |
+| --- | --- |
+| `@ResetKeycloakState` | Class annotation: automatic reset |
+| `@InjectSnapshot Snapshot snapshot` | Explicit control; also enables automatic reset |
+| `snapshot.capture()` | Replaces the baseline (one per class, not nested) |
+| `snapshot.restore()` | Restores it without consuming it |
+| `snapshot.getLastRestoreMillis()` | Duration of the last restore |
+| `SnapshotParticipant` | A resource implements `capture()` and `restore()` to join with its own state |
+| `ClientSideResource` | Marker for resources without server state, allowed at any lifecycle |
+
+## Rules
+
+- Use CLASS lifecycle (the default) for stateful resources. METHOD resources, GLOBAL stateful resources and JUnit parallel execution are rejected.
+- Do not call `dirty()` on managed resources while a baseline is in use.
+- Do not use `updateWithCleanup()` or write reset scripts for database changes; restore covers them.
+- Finish asynchronous work before the test method returns. A restore waits for requests in flight, so a request that never ends fails or stalls it.
+
+## What is restored
+
+- The whole database, including `master` and other realms, so do not share the server. IDs stay the same.
+- Caches are cleared, and user and client sessions present at capture come back. Later sessions disappear.
+- State of resources that implement `SnapshotParticipant`, such as the LDAP server; the mail inbox is emptied.
+
+Not restored: time, external systems, files, JVM system properties and provider state held in memory. Access tokens already issued are not revoked.
+The schema must stay as captured. A failed capture or restore makes the server unusable, so start a new test JVM.
+
+On the Quarkus adapter, HTTP requests are held during restore from Keycloak 23, and scheduled tasks from 26. On 19–22 there is no request barrier, and on 19–25 scheduled work must be idle during restore.

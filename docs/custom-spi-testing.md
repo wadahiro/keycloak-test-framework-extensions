@@ -1,71 +1,21 @@
 # Testing custom Keycloak providers
 
 Declare custom providers through the official Keycloak Test Framework server configuration.
-The extension consumes `dependency(...)` and `dependencyCurrentProject()` for both the Quarkus and Undertow 15 runtimes, and adds [provider files on disk](#provider-files-on-disk) for archives built outside the test's Maven dependencies.
+The extension consumes `dependency(...)` and `dependencyCurrentProject()` for both the Quarkus and Undertow 15 runtimes, and adds [provider files on disk](#provider-files-on-disk-a-convenience) for archives built outside the test's Maven dependencies.
 The selected runtime adapter makes the provider visible to Keycloak: Quarkus registers it with its bootstrap and provider directory, while Undertow 15 deploys it in the isolated server JVM the way WildFly deploys a provider JAR (see [class loading on Undertow 15](#class-loading-and-built-in-providers-on-undertow-15)).
 
-## Provider in the integration-test module
+How to declare a provider (the test module's classes, a Maven artifact or files on disk), the `ProviderFiles` rules, SPI options and calling a provider's endpoint are in [the providers reference](../skills/keycloak-test-framework-extensions/references/providers.md). This guide explains how each runtime deploys them.
 
-Place provider implementation classes and their `META-INF/services` registrations in the module's main source set.
-Select the current project as a provider dependency:
-
-```java
-public final class TestServerConfig implements KeycloakServerConfig {
-    @Override
-    public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config) {
-        return config.dependencyCurrentProject();
-    }
-}
-```
-
-Use this configuration on the integration test:
-
-```java
-@KeycloakIntegrationTest(config = TestServerConfig.class)
-class CustomProviderIT {
-    // Framework-managed tests
-}
-```
-
-The extension packages the module's compiled main classes as a provider for Quarkus; Undertow 15 deploys the classes directory like a provider JAR.
+For the test module's own classes, the extension packages the compiled main classes as a provider for Quarkus; Undertow 15 deploys the classes directory like a provider JAR.
 Keep legacy SPI source and Framework integration tests in separate Maven modules when they require different Keycloak API versions.
-
-## Provider published as a Maven artifact
-
-Declare a resolvable provider artifact in the server configuration:
-
-```java
-@Override
-public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config) {
-    return config.dependency("com.example", "my-keycloak-provider");
-}
-```
-
-The extension resolves the artifact and makes it available to the selected server runtime before startup.
-Quarkus places it in the isolated server's `providers` directory before its bootstrap build; Undertow 15 deploys the artifact in the child JVM before Keycloak boots.
+For a Maven artifact, Quarkus places it in the isolated server's `providers` directory before its bootstrap build; Undertow 15 deploys it in the child JVM before Keycloak boots.
 Provider JAR dependencies should follow Keycloak's provider packaging guidance; the extension does not shade or modify the artifact files. Their reads of the system clock are redirected in memory ([server time](server-time.md#providers-that-read-the-system-clock)).
 
 ## Provider files on disk (a convenience)
 
 `ProviderFiles` is a convenience on top of the Framework's `dependency(...)`, not something you need for ordinary provider tests. Reach for it when you want to point at build output directly: a glob for a versioned file name, a sibling module's `target` directory without declaring it as a test dependency, an exploded theme directory, or, on Keycloak 15, an EAR.
 
-`dependency(groupId, artifactId)` resolves one JAR per artifact, without its transitive dependencies.
-When a test should deploy the exact archives that production ships, such as a provider JAR built by another module or an EAR for a WildFly-based Keycloak 15, add them as files with `ProviderFiles` (artifact `keycloak-test-framework-provider-files`, a dependency of both adapters):
-
-```java
-import io.github.wadahiro.keycloak.testframework.providers.ProviderFiles;
-
-@Override
-public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config) {
-    return ProviderFiles.add(config, "../example-ear/target/example-ear-*.ear")
-            .spiOption("realm-restapi-extension", "my-provider", "endpoint", "http://localhost:8089");
-}
-```
-
-`ProviderFiles.add(config, String...)` and `ProviderFiles.add(config, Path...)` return the builder, so they chain with the Framework's methods.
-A relative path is resolved against the working directory, which Maven Surefire and Failsafe set to the module's base directory.
-The last path segment may be a glob (`*`, `?`, `[...]`, `{...}`) because built archive names contain versions; a glob must match exactly one file.
-A second match is usually a stale build of another version left in `target/`, and deploying both would mix their classes, so it fails; list several files explicitly instead.
+A glob is supported because built archive names contain versions. It must match exactly one file because a second match is usually a stale build of another version left in `target/`, and deploying both would mix their classes; list several files explicitly instead.
 Globs in a directory segment are rejected.
 A path that does not exist, a glob that matches no file or several, and a file that is not a `.jar`, an `.ear` or a directory fail when the configuration is built, and again at server start if a file disappeared in between.
 
@@ -135,40 +85,16 @@ Each dependency is one deployment named after its file name, so themes and theme
 Keycloak 15 reads SPI definitions only through its built-in provider manager, so the adapter adds the definitions a dependency registers in `META-INF/services/org.keycloak.provider.Spi` to it; a dependency can define its own SPI and its providers.
 If two deployments register the same SPI and provider id, the later deployment wins; see [ordering](#ordering) for which deployment is later.
 
-## Calling a provider's endpoint with a token
-
-A `RealmResourceProvider` that authenticates with `AppAuthManager.BearerTokenAuthenticator` accepts tokens of the realm it is called in.
-The injected admin client logs in to the `master` realm, so its token is rejected (401) on `/realms/<test realm>/<provider-id>/...`.
-Request a token in the test realm instead, for example with the client credentials grant of a client that has service accounts enabled, and send it with the Framework's `@InjectHttpClient HttpClient`:
-
-```java
-var get = new HttpGet(realm.getBaseUrl() + "/my-provider/resource");
-get.setHeader("Authorization", "Bearer " + serviceAccountToken);
-```
-
-## Time and scheduled tasks
+## Time, scheduled tasks and provider configuration
 
 Use [`ServerTime`](server-time.md) to age tokens and other data, or to run a scheduled task now, without writing a provider of your own.
 Providers that read the system clock instead of Keycloak's `Time` [follow it too](server-time.md#providers-that-read-the-system-clock).
 
-## Provider configuration
-
-Pass provider settings with the Framework's `spiOption(spi, provider, key, value)`:
-
-```java
-@Override
-public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config) {
-    return config.dependency("com.example", "my-keycloak-provider")
-            .spiOption("realm-restapi-extension", "my-provider", "endpoint", "http://localhost:8089");
-}
-```
-
-The provider factory reads the value from the `Config.Scope` given to `init`.
-Quarkus receives it as the `spi-<spi>--<provider>--<key>` server option, and before Keycloak 26.3 as `spi-<spi>-<provider>-<key>`, the only form those releases read.
-To choose the default provider of an SPI, use `option("spi-<spi>--provider", "my-provider")`; the adapter rewrites this form the same way, for `option` as for `spiOption`.
+Provider settings are passed with the Framework's `spiOption` ([rules](../skills/keycloak-test-framework-extensions/references/providers.md#spi-options)).
+Quarkus receives them as `spi-<spi>--<provider>--<key>` server options, and before Keycloak 26.3 as `spi-<spi>-<provider>-<key>`, the only form those releases read.
 The adapter passes the options to the build step as well as to the running server, so build-time options such as default providers and `features` apply.
 Before Keycloak 26 this also gives the build step `start-dev`, so the server uses the local caches that `kc.sh start-dev` uses.
-Undertow 15 writes it into the isolated server's JSON configuration under `<spi>.<provider>.<key>`, the place a `standalone.xml` `<spi>` element configures on a WildFly server; the names are used as written.
+Undertow 15 writes them into the isolated server's JSON configuration under `<spi>.<provider>.<key>`, the place a `standalone.xml` `<spi>` element configures on a WildFly server; the names are used as written.
 Values are passed as text, which `Config.Scope` parses for `getInt`, `getLong` and `getBoolean`.
 Apart from `proxy-headers=xforwarded` (see [testing behind a reverse proxy](front-proxy-testing.md)) and provider files, other server options and feature flags are rejected on Undertow 15.
 

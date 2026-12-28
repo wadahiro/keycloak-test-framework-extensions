@@ -31,4 +31,16 @@ Then follow the [Getting Started guide](docs/getting-started.md). The extensions
 
 Further guides cover [OIDC and SAML browser login](docs/client-login-examples.md), [identity brokering](docs/broker-testing-design.md), [custom SPI testing](docs/custom-spi-testing.md), [LDAP federation](docs/ldap-testing.md), [mail flows such as password reset](docs/mail-testing.md), [browser tests with Playwright](docs/playwright-testing.md), [visual regression tests for themes](docs/visual-testing.md), [reverse-proxy headers and client addresses](docs/front-proxy-testing.md), [state reset](docs/snapshot.md), [server time and scheduled tasks](docs/server-time.md), [diagnosing failed tests](docs/diagnostics.md), [admin client on older Keycloak versions](docs/admin-client-compat.md), and [IDE test execution](docs/ide-testing.md).
 
+## Agent skill
+
+The repository ships an [Agent Skill](https://agentskills.io/) that teaches a coding agent to use these extensions. Add it to your project with the [skills CLI](https://github.com/vercel-labs/skills):
+
+```sh
+npx skills add wadahiro/keycloak-test-framework-extensions
+# or pin the release you depend on
+npx skills add 'wadahiro/keycloak-test-framework-extensions#vX.Y.Z'
+```
+
+The CLI installs the skill directory into your project for the agents you choose and records it in `skills-lock.json`.
+
 Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).

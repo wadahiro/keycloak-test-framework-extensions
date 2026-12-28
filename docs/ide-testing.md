@@ -10,12 +10,7 @@ No Keycloak installation or IDE plugin is required.
 Use JDK 17 or later (for example 25) for the IDE's JUnit process, which runs the modern Keycloak Test Framework and this extension.
 Set `KEYCLOAK_JAVA_HOME` in the IDE run configuration to the JDK for the selected Keycloak version. The integration test module selects Chrome headless with `kc.test.browser=chrome-headless`:
 
-| Keycloak | `KEYCLOAK_JAVA_HOME` |
-| --- | --- |
-| 19.0.3 | JDK 17 |
-| 20.0.5–24.0.5 | JDK 17 |
-| 25.0.6, 26.0.8, 26.4.7 | JDK 21 or 17 |
-| 26.8.3 | JDK 25, 21 or 17 |
+The server JDKs of each release are listed in [the setup reference](../skills/keycloak-test-framework-extensions/references/setup.md#supported-versions).
 
 This setting affects only the child Keycloak process.
 It does not change the JDK used by the IDE's JUnit process.

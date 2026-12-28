@@ -1,7 +1,7 @@
 # Testing browser login flows
 
 These APIs are intentionally Keycloak test helpers, not general-purpose OIDC or SAML client libraries. Their purpose is to exercise Keycloak realm/client/user configuration and custom Keycloak SPIs through a real browser authentication flow.
-The dependency examples omit versions because they are managed by the extensions BOM; see [Getting started](getting-started.md) for Maven setup.
+This guide explains how the pieces fit and where their limits are. The artifacts, annotation attributes, API, settings and traps are in [the browser login reference](../skills/keycloak-test-framework-extensions/references/browser-login.md); complete tests are [OidcLoginIT](../skills/keycloak-test-framework-extensions/assets/OidcLoginIT.java) and [SamlLoginIT](../skills/keycloak-test-framework-extensions/assets/SamlLoginIT.java). For Maven setup, see [Getting started](getting-started.md).
 
 | Journey | Entry point | Completion/assertion |
 | --- | --- | --- |
@@ -19,66 +19,18 @@ Both expose the same engine-neutral `BrowserSession` (`navigate`, `currentUrl`, 
 
 ## OIDC
 
-`@InjectOidcClient` injects the Framework's `OAuthClient` (as an `OidcClient`) for the realm. It logs in with the test's Playwright session by default; token, user-info and other back-channel requests are the Framework's.
-
-```java
-@KeycloakIntegrationTest
-class OidcBrowserLoginIT {
-    @InjectUser(config = LoginUser.class)
-    ManagedUser user;
-
-    @InjectOidcClient(config = LoginClient.class)
-    OidcClient oidc;
-
-    @Test
-    void configuredAuthenticatorReturnsTheAuthenticatedUser() {
-        var flow = oidc.startLogin();
-        flow.login(user.getUsername(), user.getPassword());
-        var authorization = flow.awaitAuthorizationResponse();
-        assertTrue(authorization.redirected());
-        var tokens = oidc.doAccessTokenRequest(authorization.code());
-        assertTrue(tokens.isSuccess(), tokens.getErrorDescription());
-        var userInfo = oidc.doUserInfoRequest(tokens.getAccessToken());
-        assertEquals(user.getUsername(), userInfo.getUserInfo().getPreferredUsername());
-    }
-}
-```
-
-Use `@InjectOAuthClient` with the Framework's `@InjectWebDriver` instead, or `browser = BrowserEngine.SELENIUM`, when a test needs the Framework's page objects.
-
-Add `io.github.wadahiro.keycloak.testframework:keycloak-test-framework-auth-oidc` (which brings the Framework OAuth module) as a test dependency.
+`@InjectOidcClient` injects the Framework's `OAuthClient` (as an `OidcClient`) for the realm, so the Framework's token APIs stay as they are. It logs in with the test's Playwright session by default; the adapter shares browser-flow interaction with SAML.
+See [OidcLoginIT](../skills/keycloak-test-framework-extensions/assets/OidcLoginIT.java) for a complete login and [clients and login flows](../skills/keycloak-test-framework-extensions/references/browser-login.md#clients-and-login-flows) for the options, including when to keep `@InjectOAuthClient`.
 Configure the OAuth client and test user with the Framework's `ClientConfig` and `UserConfig` interfaces.
-The adapter shares browser-flow interaction with SAML while preserving the Framework's OIDC token APIs.
 To run the same login through a reverse proxy that adds request headers or reports a client address, set `oauth.baseUrl(proxy.getBaseUrl())` on an injected front proxy; see [testing behind a reverse proxy](front-proxy-testing.md).
 
 ## SAML
 
-Add `io.github.wadahiro.keycloak.testframework:keycloak-test-framework-saml` as a test dependency.
 By default, `@InjectSamlClient` creates a temporary SAML client, reads the realm's IdP metadata, generates a Redirect-binding AuthnRequest, runs the browser login, receives the POST-binding response on a local dynamic-port ACS, and validates the response signature and protocol fields before exposing the result.
-
-```java
-@KeycloakIntegrationTest
-class SamlBrowserLoginIT {
-    @InjectUser(config = LoginUser.class)
-    ManagedUser user;
-
-    @InjectSamlClient
-    SamlClient saml;
-
-    @Test
-    void browserLoginReturnsAValidatedAssertion() {
-        var flow = saml.startLogin();
-        flow.login(user.getUsername(), user.getPassword());
-        SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
-        assertEquals(user.getUsername(), result.nameId());
-        assertNotNull(result.sessionIndex());
-    }
-}
-```
-
-`@InjectSamlClient` logs in with the test's Playwright session by default; `browser = BrowserEngine.SELENIUM` selects the Framework's Selenium browser (see [Playwright testing](playwright-testing.md)). Use `startLogin()` and `flow.awaitResult(timeout, unit)` when a test needs to inspect or control the login page, exercise required actions, or drive additional browser steps. `doLogin(username, password)` is the short path for the normal username/password flow. The validated result also exposes `attributes()` so tests can assert configured SAML claims.
+[SamlLoginIT](../skills/keycloak-test-framework-extensions/assets/SamlLoginIT.java) is a complete test; [the reference](../skills/keycloak-test-framework-extensions/references/browser-login.md#saml) describes the result and the client options.
 
 For custom authenticators, OTP/WebAuthn, consent, required actions, or custom login themes, use the interactive API and drive the screens through `flow.browser()` before inspecting the protocol result.
+The flow helper does not assume a fixed sequence of screens; the test drives each expected step and waits for the final protocol response.
 Registration and password reset are browser journeys that begin from Keycloak's login UI; follow the configured links and pages rather than assuming identical markup across themes.
 For reset links delivered by email, configure the Framework test email server and inspect the message there.
 Configure realm flows, required actions, users, and custom SPI through managed resources or the Keycloak Admin API.
@@ -87,68 +39,18 @@ Direct Grant is a separate OAuth request, not a browser journey.
 The Framework's `doPasswordGrantRequest(username, password)` exercises the realm's Direct Grant flow; it cannot test browser authenticators, registration, password reset, themes, or user interaction.
 Use browser login for those requirements.
 
-For example, when the configured client requires consent, the test can assert and accept the intermediate consent screen before checking the final protocol result:
-
-```java
-var flow = saml.startLogin();
-flow.login(user.getUsername(), user.getPassword());
-
-var browser = flow.browser();
-browser.waitForVisible("#kc-login", BrowserSession.DEFAULT_TIMEOUT);
-assertTrue(browser.visibleText().contains("Profile"));
-browser.click("#kc-login");   // "Yes"
-
-SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
-```
-
-For a custom authenticator or required action, use CSS selectors on `flow.browser()` (`fill`, `click`, `value`, `waitForVisible`, `visibleText`). `KeycloakLogin` covers Keycloak's own forms (`submit`, `password`, `social`, `updateProfile`). When a test needs the engine's own API, call `unwrap(Page.class)`, or use the Framework's page objects with `browser = BrowserEngine.SELENIUM` and `flow.browser().unwrap(ManagedWebDriver.class)`. The flow helper does not assume a fixed sequence of screens; the test drives each expected step and waits for the final protocol response. OIDC tests start with `oidc.startLogin()` and finish with `awaitAuthorizationResponse()`; token exchange remains on the injected `OidcClient`.
-
-The default SAML client requires Keycloak to sign its response and assertion and uses the realm's published signing certificate for validation. Provide a custom `ClientConfig` through `@InjectSamlClient(config = ...)` for client-specific settings.
-
 ### Existing SAML clients from realm JSON
 
 A realm imported from JSON usually already contains its SAML clients, with their own entity IDs, ACS URLs, signing settings, NameID formats, and mappers.
-Set `@InjectSamlClient(clientId = ...)` to the client's entity ID to log in through that client instead of creating a temporary one.
-While the injected value is open, the extension adds its local ACS URL to the client's redirect URIs and sets it as the client's POST assertion consumer URL (`saml_assertion_consumer_url_post`) through the Admin API.
-It restores both values when the value is closed, which happens at the end of its lifecycle or when the test calls `close()`.
-It changes no other setting, so the response reflects the realm's own signing, NameID, and mapper configuration.
-`config` cannot be combined with `clientId`; change an existing client through the realm JSON or the Admin API.
-
-```java
-@KeycloakIntegrationTest
-class ExampleSpLoginIT {
-    @InjectRealm(fromJson = "/example-realm.json")
-    ManagedRealm realm;
-
-    @InjectSamlClient(clientId = "https://sp.example.test/saml/metadata")
-    SamlClient sp;
-
-    @Test
-    void spInitiatedLoginUsesTheRealmClient() {
-        SamlLoginResult result = sp.doLogin("alice", "alice-password");
-        assertEquals("alice@example.test", result.nameId());
-        assertEquals(List.of("Alice"), result.attributes().get("givenName"));
-    }
-}
-```
+Logging in through such a client, instead of a temporary one, tests that configuration: the extension changes only the redirect URIs and the POST assertion consumer URL, and restores both.
+See [SAML](../skills/keycloak-test-framework-extensions/references/browser-login.md#saml) for `clientId`.
 
 ### IdP-initiated login
 
-`startIdpInitiatedLogin()` opens `/realms/{realm}/protocol/saml/clients/{idpInitiatedSsoUrlName}`, using the client's `saml_idp_initiated_sso_url_name` attribute ("IdP-Initiated SSO URL name" in the admin console).
-After the test drives the login pages, `awaitResult(...)` receives the unsolicited response at the local ACS and validates it like an SP-initiated response, except that there is no `InResponseTo` to match.
+The extension also drives the client's IdP-initiated SSO URL, `/realms/{realm}/protocol/saml/clients/{name}` where the name is its `saml_idp_initiated_sso_url_name` attribute ("IdP-Initiated SSO URL name" in the admin console), and validates the unsolicited response like an SP-initiated one, except that there is no `InResponseTo` to match.
 `result.relayState()` returns the RelayState Keycloak sent: the value passed to `startIdpInitiatedLogin(relayState)`, otherwise the client's `saml_idp_initiated_sso_relay_state`, or `null` when there is none.
-`doIdpInitiatedLogin(username, password)` is the short path for the username/password form.
-IdP-initiated login works for existing clients and for temporary clients whose `ClientConfig` sets `saml_idp_initiated_sso_url_name`.
-
-```java
-var flow = sp.startIdpInitiatedLogin();
-flow.login("alice", "alice-password");
-SamlLoginResult result = flow.awaitResult(30, TimeUnit.SECONDS);
-assertEquals("/dashboard", result.relayState());
-```
-
-A second login in the same browser reuses Keycloak's SSO session and skips the login form.
-To show the form again, end the user's sessions first, for example with `realm.admin().users().get(userId).logout()`.
+A second login in the same browser reuses Keycloak's SSO session and skips the login form; to show it again, end the user's sessions first, for example with `realm.admin().users().get(userId).logout()`.
+The calls are in [the reference](../skills/keycloak-test-framework-extensions/references/browser-login.md#saml).
 See `SamlExistingClientIT` in the integration-test modules for both flows against a client imported from realm JSON.
 
 ### SAML limitations
@@ -163,6 +65,43 @@ This helper validates the assertion before returning identity data, but it does 
 For broker tests where Keycloak redirects to an external OIDC or SAML IdP, see the [broker authentication test guide](broker-testing-design.md). It covers deterministic IdP fixtures, first/post broker flows, mappers, and federated identity link assertions.
 
 Device Authorization Grant and CIBA are non-browser journeys that can be added as protocol-specific APIs later. Account-console initiated actions and logout are adjacent journeys; test them explicitly when they are part of the realm requirements. They do not change the shared browser-flow contract.
+
+## Custom themes and custom screens
+
+The login helpers find a control by the stock theme's id or, failing that, by its form name, because Keycloak's authenticators read the field names and themes therefore keep them. A custom theme that keeps either needs nothing.
+Anything else is the test's to drive, with CSS selectors on either engine or Playwright's own locators; there is deliberately no setting to remap selectors.
+The same code works for OIDC and SAML, because both flows are an `InteractiveAuthenticationFlow`.
+The reference shows [custom screens](../skills/keycloak-test-framework-extensions/references/browser-login.md#custom-themes-and-custom-screens) and [one-time codes and passkeys](../skills/keycloak-test-framework-extensions/references/browser-login.md#otp-mail-codes-and-passkeys). Worked examples follow.
+
+With Playwright locators on a theme with its own labels:
+
+```java
+var page = flow.browser().unwrap(Page.class);
+page.getByLabel("Login ID").fill("alice");
+page.getByLabel("Password").fill("secret");
+page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in")).click();
+```
+
+A one-time code sent by mail from your own authenticator (`@InjectMailInbox MailInbox mail`; the selectors and the pattern are your screen's and your mail's):
+
+```java
+flow.login("alice", "secret");
+flow.browser().waitForVisible("#code", BrowserSession.DEFAULT_TIMEOUT);   // the mail has been sent
+var code = Pattern.compile("\\b\\d{6}\\b").matcher(mail.awaitMail().text());
+assertTrue(code.find());
+flow.browser().fill("#code", code.group());
+flow.browser().click("#verify");
+```
+
+A stored passkey, with passkeys enabled on the realm (Keycloak 26.4 and later), signs in as soon as the login page opens:
+
+```java
+try (var passkey = VirtualAuthenticator.attach(pw.page())) {
+    // ... register the passkey, then sign out ...
+    var result = app.startLogin().awaitAuthorizationResponse();   // nothing typed, nothing clicked
+}
+```
+
 
 ## Broker mapper and flow checks
 

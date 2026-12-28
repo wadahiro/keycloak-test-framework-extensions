@@ -7,13 +7,10 @@ Keep the extension in project test scope and configure one matching runtime arti
 Run `process-test-classes` before direct JUnit launches to generate the descriptor; runtime libraries stay outside the test classpath.
 
 Configure the IDE's JUnit process to use JDK 17 or later.
-Set `KEYCLOAK_JAVA_HOME` in the JUnit launch environment to the server JDK: 17 for Keycloak 20–24, 21 for 25, or 25 for 26.
-Configure exactly one runtime artifact per integration-test module; it selects the Keycloak version.
-The adapter supplies default `kc.test.server` and `kc.test.Keycloak` selections, which users may override in `keycloak-test.properties` when choosing different suppliers.
+With an adapter, set `KEYCLOAK_JAVA_HOME` in the JUnit launch environment to the server JDK listed in [setup](setup.md), and configure exactly one runtime artifact per integration-test module.
 
 Keep legacy Java 11 unit tests in their existing module and run configuration.
 Do not add the modern Keycloak Test Framework or the extension to that module's test dependencies.
 Use an IDE Maven launch with `verify` when Maven Failsafe lifecycle behavior is needed; direct JUnit runs do not invoke Maven lifecycle phases.
-See [runtime plugin setup](../../../docs/runtime-plugin.md) for a consumer POM example.
-
-Detailed launch setup and troubleshooting are in [the repository IDE guide](../../../docs/ide-testing.md).
+The POMs in [setup](setup.md) include the runtime plugin.
+In IntelliJ IDEA, add a Maven `process-test-classes` goal under **Before launch**; in Eclipse, run it as a Maven Build launch first.

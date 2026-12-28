@@ -21,7 +21,7 @@ sequenceDiagram
     T->>K: Read user and federated identity link through Admin API
 ```
 
-The IdP fixture runs in the test JVM and binds to a dynamic loopback port. The process-managed Keycloak server can reach it from the same host. A containerized or remote Keycloak needs an explicitly reachable test IdP URL instead of loopback.
+The IdP fixture runs in the test JVM and binds to a dynamic loopback port, so Keycloak must run on the same host. A containerized or remote Keycloak is not supported: the fixture has no setting for another address.
 
 ## Protocol roles
 
@@ -37,28 +37,15 @@ The Framework `OAuthIdentityProvider` helper serves OIDC discovery metadata and 
 
 ## Test IdP API
 
-Provide protocol-specific injected fixtures with class/global lifecycle and explicit per-login identity setup:
+The fixtures are separate per protocol, have class lifecycle by default, and take the next external identity explicitly before each login.
+They generate and publish their own signing keys, so tests do not handcraft JWTs, XML, or signatures, and they complete the browser redirect without a login UI.
+This keeps the test focused on Keycloak's broker configuration.
+Use a second Keycloak when the external provider's own login UI or implementation must be tested.
 
-```java
-@InjectOidcTestIdentityProvider
-OidcTestIdentityProvider oidcIdp;
+The test, not the fixture, creates the identity provider, mappers and flows in the managed realm through the Admin API; the fixture only contributes endpoint and key settings.
+The app-facing flow stays interactive, so both protocols share one browser surface for custom authenticators, consent pages, account-link confirmation and required actions.
 
-@InjectSamlTestIdentityProvider
-SamlTestIdentityProvider samlIdp;
-```
-
-Both fixtures expose their endpoints, a Keycloak broker configuration map, and a one-shot identity response setter. OIDC responses include a stable subject and configurable claims such as username, email, and email-verification state. SAML responses include a stable NameID, NameID format, and configurable attributes. They generate and publish their signing keys; tests do not handcraft JWTs, XML, or signatures. Call `denyNextLogin()` to return an OIDC access-denied result or SAML AuthnFailed response for the next attempt.
-
-These IdP fixtures and broker-link queries are packaged in the separate `keycloak-test-framework-broker` artifact.
-The app-facing SAML client stays in `keycloak-test-framework-saml`; tests using SAML on both sides can depend on both artifacts.
-
-Before starting a login, the test selects the next external identity, for example `oidcIdp.nextLogin(OidcIdentity.subject("directory-42").claim("email", "alice@example.test"))`. The OIDC fixture serves discovery, JWKS, authorization, token, and user-info endpoints. It validates the redirect URI and returns the authorization state, then issues a single-use code and a signed ID token containing the expected issuer, audience, and nonce. The SAML fixture serves metadata and an SSO endpoint, accepts Redirect and POST AuthnRequest bindings, and returns a signed POST response with matching `InResponseTo`, destination, recipient, audience, and RelayState. Both fixtures complete the browser redirect automatically. This keeps the test focused on Keycloak's broker configuration. The fixtures do not provide an IdP login UI; use a second Keycloak when the external provider's own login UI or implementation must be tested.
-
-Create and configure the identity provider in the managed realm using the Framework's `IdentityProviderBuilder` and Admin API. Set the alias, mapper configuration, `firstBrokerLoginFlowAlias`, and `postBrokerLoginFlowAlias` explicitly. The IdP fixture contributes protocol endpoint and key settings; register created provider and mapper resources for cleanup with the managed realm.
-
-The app-facing browser flow remains interactive.
-Use `oidc.startLogin()` or `saml.startLogin()`, then drive every expected Keycloak screen through the returned `InteractiveAuthenticationFlow.browser()`, an engine-neutral `BrowserSession` (Playwright by default). Use CSS selectors, `KeycloakLogin.social` and `KeycloakLogin.updateProfile`; call `unwrap(...)` for the engine's own API.
-This gives both protocols the same browser interaction surface for custom authenticators, consent pages, account-link confirmation, and required actions before checking their protocol-specific response.
+Copy-ready examples, the API and the traps are in [the broker reference](../skills/keycloak-test-framework-extensions/references/broker.md).
 
 ## Scenarios covered
 
@@ -69,17 +56,9 @@ The browser-backed client helpers expose the browser while a flow is in progress
 
 ## Broker-link query API
 
-The Framework exposes `ManagedUser.admin().getFederatedIdentity()` for a known local user. For users created during broker login, the extension provides a read-only helper:
-
-```java
-BrokeredUser brokeredUser = BrokerIdentityLinks.forRealm(realm).findByUsername("alice");
-BrokerIdentityLink link = brokeredUser.identityProvider("partner").orElseThrow();
-assertEquals("directory-42", link.externalUserId());
-assertEquals("alice", link.externalUsername());
-assertTrue(brokeredUser.identityProvider("other-provider").isEmpty());
-```
-
-`BrokerIdentityLinks.forRealm(realm).findByUsername(...)` and `findById(...)` query the Keycloak Admin API. `BrokeredUser` contains the local user id, username, and immutable list of links. `BrokerIdentityLink` contains provider alias, external user id, and external username. Keep assertions in JUnit/AssertJ; the helper only queries and normalizes Admin API data. Returning `Optional` for a missing alias lets tests assert both presence and absence without mutation.
+The Framework exposes `ManagedUser.admin().getFederatedIdentity()` for a known local user.
+For users created during broker login, the extension adds a read-only helper, `BrokerIdentityLinks`, which only queries and normalizes Admin API data; assertions stay in JUnit or AssertJ.
+See [the broker reference](../skills/keycloak-test-framework-extensions/references/broker.md#api).
 
 ## Scope and limitations
 
@@ -89,17 +68,10 @@ Use a separate Keycloak server when the test needs implementation-to-implementat
 
 ## Custom authenticators and required actions
 
-Start the OIDC or SAML app-facing login and keep the returned flow object.
-`flow.browser()` returns a `BrowserSession` for both protocols, running in the test's Playwright session by default.
-After each expected screen, drive it with CSS selectors (`fill`, `click`, `waitForVisible`). With `browser = BrowserEngine.SELENIUM`, `unwrap(ManagedWebDriver.class)` gives the Framework's page objects.
-This is the same interaction pattern used by the post-login integration test, which handles an extra authenticator screen after the broker has identified an already-linked user.
-
-For an application-defined authenticator, install its provider in the Keycloak runtime used by the test and drive its theme form with CSS selectors.
-The extension does not define the authenticator SPI or assume a fixed screen sequence.
-Built-in required actions such as profile update can be tested in the same way by adding the action to the user or by using the first broker login flow's review-profile step.
-
-The test IdP fixture runs outside Keycloak and simulates only the external identity provider.
-This lets the browser cross the broker redirect and return to Keycloak without starting or testing another Keycloak instance.
+The extension does not define an authenticator SPI or assume a screen sequence.
+Install the provider in the Keycloak runtime under test and drive its theme form from the flow's browser, as described in [the browser login reference](../skills/keycloak-test-framework-extensions/references/browser-login.md).
+Built-in required actions such as profile update can be tested the same way, by adding the action to the user or through the review-profile step of the first broker login flow.
+The test IdP runs outside Keycloak and simulates only the external identity provider, so no second Keycloak instance is started or tested.
 
 ## Version and dependency notes
 

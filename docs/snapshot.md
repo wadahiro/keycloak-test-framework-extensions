@@ -1,78 +1,20 @@
 # Snapshot reset
 
-`keycloak-test-framework-snapshot` provides the class-level `@ResetKeycloakState` annotation for automatic reset and the optional `@InjectSnapshot Snapshot` handle for explicit reset operations.
+Snapshot reset restores the database and caches to a class baseline after each test method. The annotation, API, rules and a complete example are in [the snapshot reference](../skills/keycloak-test-framework-extensions/references/snapshot.md); artifacts, the BOM and server JDKs are in [the setup reference](../skills/keycloak-test-framework-extensions/references/setup.md). This guide explains how it works and where its limits are.
+
 On the Framework's own embedded server (`kc.test.server=embedded`, Keycloak running in the test JVM) the snapshot works with no adapter: add `keycloak-test-framework-snapshot` only. It restores the H2 database and clears the Keycloak caches, and holds HTTP requests at a gate while it does, as the adapters do. Keycloak's scheduled tasks are held too: before each operation the extension cancels every task that is not gated yet and schedules it again inside the same gate, through Keycloak 26's timer API (the adapters instead ship a gated timer provider into the server). The extension marks Quarkus' Vert.x router as unremovable (system property `quarkus.arc.unremovable-types`) so the gate can add its route. The distribution and remote servers are not supported.
 For older Keycloak, use `keycloak-test-framework-undertow` for 15.0.2 or `keycloak-test-framework-quarkus` for 19–26; each adapter supplies the same API over its supported startup path.
 The current database implementation uses H2, but test code and `SnapshotParticipant` implementations do not depend on that database choice.
 Each supported Keycloak version has a small runtime artifact. The extension and runtime JARs do not bundle Keycloak server libraries; the runtime Maven plugin resolves those libraries outside the JUnit classpath.
 
-## Consumer setup
+## Server setup
 
-Use a separate integration-test module, preserving existing Java 11 unit tests.
-Import the extensions BOM in that consumer module; it also imports the compatible Framework BOM and manages extension artifact versions:
-
-```xml
-<properties>
-    <keycloak-test-framework-extensions.version>[0,)</keycloak-test-framework-extensions.version>
-</properties>
-<dependencyManagement>
-    <dependencies>
-        <dependency>
-            <groupId>io.github.wadahiro.keycloak.testframework</groupId>
-            <artifactId>keycloak-test-framework-extensions-bom</artifactId>
-            <version>${keycloak-test-framework-extensions.version}</version>
-            <type>pom</type>
-            <scope>import</scope>
-        </dependency>
-    </dependencies>
-</dependencyManagement>
-<dependencies>
-    <dependency>
-        <groupId>io.github.wadahiro.keycloak.testframework</groupId>
-        <artifactId>keycloak-test-framework-quarkus</artifactId>
-        <scope>test</scope>
-    </dependency>
-</dependencies>
-```
-
-The example above selects the Quarkus adapter. For Keycloak 15.0.2, use the Undertow extension and its runtime artifact in the separate integration-test module.
-`[0,)` selects the latest published release; use `mvn -U` to refresh repository metadata, or set a fixed version for repeatable builds.
-Each adapter selects its `server` and `keycloak` suppliers by default; set those properties only to override that choice.
-
-Set the selected server JDK: Java 11 for 15.0.2, Java 17 for 19–24, Java 17 or 21 for 25.0–26.4, or Java 17, 21 or 25 for 26.8.
-Configure the matching runtime adapter as a dependency of `keycloak-test-runtime-maven-plugin`; see [runtime setup](runtime-plugin.md). Use one runtime per integration-test module; its artifact selects the Keycloak version.
+Use a separate integration-test module, preserving existing Java 11 unit tests, with one runtime per module; the runtime artifact selects the Keycloak version ([runtime setup](runtime-plugin.md)).
 `kc.test.server.extension.quarkus.work` or `kc.test.server.extension.undertow.work` optionally selects the directory retaining child process logs and run files. Maven keeps the resolved server libraries in the local repository.
 Admin credentials default to `admin` for both adapters.
 The selected server has GLOBAL lifecycle within one Framework registry/test JVM.
 Multiple Maven forks have independent servers and databases.
 See the [Quarkus integration module](../quarkus-integration-tests/pom.xml) and [Undertow integration module](../undertow-integration-tests/pom.xml) for complete Failsafe configurations.
-
-```java
-@KeycloakIntegrationTest
-@ResetKeycloakState
-public class ExampleIT {
-    @InjectRealm(lifecycle = LifeCycle.CLASS, config = Fixture.class)
-    ManagedRealm realm;
-
-    public static class Fixture implements RealmConfig {
-        @Override
-        public RealmBuilder configure(RealmBuilder builder) {
-            return builder.users(UserBuilder.create("alice").enabled(true).password("password"));
-        }
-    }
-
-    @Test
-    void changeSomething() {
-        var user = realm.admin().users().search("alice").getFirst();
-        user.setFirstName("changed");
-        realm.admin().users().get(user.getId()).update(user);
-        // The original row, credentials and caches return after this method.
-    }
-}
-```
-
-`@ResetKeycloakState`, `@InjectSnapshot`, and `Snapshot` are in `io.github.wadahiro.keycloak.testframework.snapshot`.
-Other types are the standard Framework/JUnit types; no extra JUnit extension registration is needed.
 
 ## Lifecycle and explicit operations
 
@@ -118,24 +60,7 @@ Direct `realm.admin()` calls are not tracked by those helpers; snapshot restore 
 Without snapshot reset, METHOD lifecycle remains useful when each method needs a newly created and destroyed realm.
 For resources included in a snapshot baseline, use CLASS lifecycle.
 
-Manual operations are available for tests that deliberately need to rebase or reset state during a test:
-
-```java
-@InjectSnapshot
-Snapshot snapshot;
-
-@TestSetup
-public void prepareOnce() {
-    // Create/update reusable fixtures through the admin API.
-    snapshot.capture(); // Optional: replace the automatic baseline.
-}
-```
-
-`capture()` replaces the current baseline; it does not create a nested checkpoint.
-`restore()` restores the current baseline without consuming it, and automatic cleanup uses that same baseline afterwards.
-`getLastRestoreMillis()` reports the most recent complete restore/control round trip.
-The API supports one baseline per test class; multiple independently selected baselines are not supported.
-The public handle is owned and closed by the Framework.
+Tests that deliberately need to rebase or reset state during a test can call `capture()` and `restore()` on an injected `Snapshot` ([API](../skills/keycloak-test-framework-extensions/references/snapshot.md#api)). The API supports one baseline per test class; multiple independently selected baselines are not supported. The public handle is owned and closed by the Framework.
 
 ## What is restored
 
@@ -146,7 +71,7 @@ This is a logical copy, whose cost grows with fixture size, not a native H2 copy
 
 The runtime clears Hibernate second-level data and Keycloak model/revision/key caches.
 It also clears transient authentication-session, login-failure and action-token caches when those caches are configured.
-For versions 20–25, online/offline user-session and client-session caches are restored from serialized baseline copies using Infinispan's marshaller.
+The Quarkus adapter restores online/offline user-session and client-session caches from serialized baseline copies using Infinispan's marshaller; the Undertow adapter does the same for Keycloak 15.
 Keycloak 26.8 stores user sessions in the database by default, so those rows return with the H2 restore.
 Deep copies are important: live references could be mutated by the test itself.
 Sessions created after capture disappear; sessions already in the baseline return, including Framework administrative sessions.
@@ -156,19 +81,19 @@ Wall-clock time is not rewound; session/token expiry still applies.
 Already issued access tokens are not generally revoked by resetting the database.
 
 A read/write barrier covers complete synchronous HTTP requests, including transaction completion, and the configured Keycloak timer tasks.
-Reset waits up to ten seconds for that work to finish and prevents new requests from entering while data/caches are inconsistent.
+Reset waits for that work to finish and prevents new requests from entering while data/caches are inconsistent. The wait is bounded at ten seconds in the Keycloak 15 runtime, and the Quarkus adapter gives up on a command after 30 seconds.
 An uncommitted H2 transaction is rejected before truncation.
 A snapshot/restore/control failure stops the child and makes that server unusable, rather than allowing later tests to use partially restored state.
 Child EOF/shutdown handling also closes Keycloak when the test process exits.
 
 ## Supported boundaries
 
-- Supported runtime versions and their server JDKs are listed in the [README](../README.md).
+- Supported runtime versions and their server JDKs are listed in [the setup reference](../skills/keycloak-test-framework-extensions/references/setup.md).
 - Use CLASS resources; METHOD-scoped and GLOBAL stateful resources are rejected before capture.
   Do not call `dirty()` on managed resources while using a baseline: recreation conflicts with stable restored IDs.
 - JUnit parallel execution is rejected; asynchronous requests/jobs must finish before a method returns.
-  Keycloak 23–26 use an HTTP request barrier, while 20–22 have no HTTP barrier.
-  The Keycloak timer barrier is available on 26 only; scheduled work on 20–25 must be idle during restore.
+  With the Quarkus adapter, Keycloak 23–26 use an HTTP request barrier, while 19–22 have no HTTP barrier.
+  There the Keycloak timer barrier is available on 26 only; scheduled work on 19–25 must be idle during restore.
 - The entire server DB is restored, including master and unrelated realms on this disposable server.
   Do not share this server with other test runners or applications.
 - Keep the schema fixed; metadata changes such as table/column/index/foreign-key changes fail reset.

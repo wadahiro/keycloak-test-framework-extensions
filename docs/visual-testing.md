@@ -2,54 +2,7 @@
 
 `keycloak-test-framework-visual` compares screenshots of Keycloak pages with baseline images kept in your test sources. Use it to catch unintended changes when you customise a login, account or email theme, or when you upgrade Keycloak. It builds on [`keycloak-test-framework-playwright`](playwright-testing.md), so it brings the same optional 230 MB Playwright dependency.
 
-```xml
-<dependency>
-  <groupId>io.github.wadahiro.keycloak.testframework</groupId>
-  <artifactId>keycloak-test-framework-visual</artifactId>
-  <scope>test</scope>
-</dependency>
-```
-
-## Writing a test
-
-```java
-@KeycloakIntegrationTest(config = ThemeServer.class)
-class LoginThemeVisualIT {
-    @InjectRealm(config = ThemedRealm.class) ManagedRealm realm;
-    @InjectOidcClient OidcClient app;
-    @InjectPlaywright ManagedPlaywright browser;
-    @InjectVisual Visual visual;
-
-    @Test
-    void loginPage() {
-        Page page = browser.page();
-        page.navigate(app.loginForm().build());
-        page.locator("#username").waitFor();          // you decide when the page is ready
-
-        visual.assertNoUnresolvedMessageKeys(page);   // ${doLogIn}, ???key???, bare keys
-        visual.assertMatches("login", page);          // src/test/resources/visual/keycloak-26/login.png
-    }
-
-    @Test
-    void invalidCredentials() {
-        Page page = browser.page();
-        page.navigate(app.loginForm().build());
-        KeycloakPages.login(page, "user-" + UUID.randomUUID(), "wrong");
-        page.locator("#username").waitFor();
-        visual.assertMatches("login-invalid-credentials", page, VisualOptions.defaults().mask("#username"));
-    }
-}
-```
-
-`ThemeServer` deploys the theme. A CSS-only theme is an exploded provider directory with `META-INF/keycloak-themes.json` and `theme/<name>/login/...`; see `undertow-integration-tests/src/test/resources/vrt-theme` for a minimal one:
-
-```java
-public static class ThemeServer implements KeycloakServerConfig {
-    public KeycloakServerConfigBuilder configure(KeycloakServerConfigBuilder config) {
-        return ProviderFiles.add(config, "src/test/resources/vrt-theme");
-    }
-}
-```
+Setup, a complete test, the `Visual` and `VisualOptions` API, the message-key check, the update and mismatch modes and all settings are in [the visual testing reference](../skills/keycloak-test-framework-extensions/references/visual.md). This guide explains how the checks behave and how to run them in a team. For a minimal CSS-only theme, see `undertow-integration-tests/src/test/resources/vrt-theme`.
 
 ## How a check works
 
@@ -66,19 +19,11 @@ A baseline is `<baseline dir>/<runtime>/<name>.png`, for example `src/test/resou
 - A name may contain `/` segments, so a parameterised test builds variants such as `ja/login` or `dark/login`.
 - The baseline directory also holds `environment.properties` (sorted, no timestamp, so it only changes when the environment does) with the environment id, browser, version, OS and architecture the baselines were recorded with.
 
-Baselines are never created silently. Create or change them on the **reference environment** (see below) with:
-
-| `-Dkctf.visual.update=` | Missing baseline | Differing baseline |
-|---|---|---|
-| `false` (default) | fail | fail |
-| `missing` | write it | fail |
-| `true` | write it | replace it |
-
-A matching baseline is never rewritten, so an update run causes no file churn. Review the new images in the pull request like any other change.
+Baselines are never created silently: they are created or changed with `kctf.visual.update` on the reference environment, and a matching baseline is never rewritten, so an update run causes no file churn. Review the new images in the pull request like any other change.
 
 ## Failures
 
-A failed check writes `<output>/<runtime>/<name>.expected.png`, `.actual.png` and `.diff.png` (differing pixels in red, forgiven anti-aliasing in yellow) under `target/visual`, plus `target/visual/report.html`, a page that shows every non-matching check of the run side by side. Upload `target/visual/` from CI. The `AssertionError` lists the three files, the baseline path, the capture size and the browser, and the update command. `visual.compare(...)` returns a `VisualResult` instead of throwing when a test wants to inspect the outcome.
+A failed check writes its images and an HTML report under `target/visual`; upload that directory from CI. The `AssertionError` lists the expected, actual and diff files, the baseline path, the capture size and the browser, and the update command. In the diff, differing pixels are red and forgiven anti-aliasing is yellow.
 
 ## Reference environment
 
@@ -92,18 +37,9 @@ Pixel comparison is only reliable where the rendering is identical, and font ren
 
 ### When the environment differs
 
-`kctf.visual.environment.mismatch` decides what happens when the baselines were recorded in another environment (different `kctf.visual.environment`, or without one a different OS, architecture, browser or browser version):
+A run on another environment than the recorded one fails on CI and skips locally by default ([modes](../skills/keycloak-test-framework-extensions/references/visual.md#baselines)). It fails on CI because a Playwright upgrade would otherwise turn the build green with every check skipped. Self-hosted CI without a `CI` variable should set `kctf.visual.environment.mismatch=fail` explicitly. The report counts skipped checks.
 
-| Value | Behaviour |
-|---|---|
-| `auto` (default) | `fail` when the `CI` environment variable is set, otherwise `skip` |
-| `skip` | capture, run the message-key checks, return `SKIPPED`, log one warning per run |
-| `fail` | fail with "baselines were recorded with X, this run uses Y" and no pixel diff |
-| `compare` | compare anyway |
-
-`auto` fails on CI because a Playwright upgrade would otherwise turn the build green with every check skipped. Self-hosted CI without a `CI` variable should set `fail` explicitly. The report counts skipped checks.
-
-Updating is guarded too. With `kctf.visual.update=missing` or `true` in another environment than the recorded one (different environment id, OS or architecture) the run refuses with an explanation, unless `-Dkctf.visual.update.force=true`. A browser-version change alone is allowed with `update=true`, which is the Playwright-upgrade path; the run warns that every baseline in the directory should be re-recorded together.
+Updating is guarded too, so that baselines are not silently replaced with renderings from another machine. A browser-version change alone is allowed with `update=true`, which is the Playwright-upgrade path; the run warns that every baseline in the directory should be re-recorded together.
 
 ### Recording and reviewing baselines
 
@@ -118,29 +54,3 @@ Keep baselines small: 1280x800 at scale factor 1, at most about 150 KB per image
 ### This repository
 
 The integration tests run with `visual.enabled=false` in the ordinary test matrix: pages are captured, masks and message keys are checked, nothing is compared. The `visual` job in `ci.yml` runs the comparison in the pinned container for Keycloak 15 and 26. It is switched on by the repository variable `VISUAL_CHECKS=true`, to be set after the first baselines are committed. `VisualEngineIT` records its own temporary baselines to prove the pipeline on any machine.
-
-## Settings
-
-| Key | Default | Meaning |
-|---|---|---|
-| `kctf.visual.enabled` | `true` | `false` captures but does not compare |
-| `kctf.visual.update` | `false` | `false`, `missing` or `true` |
-| `kctf.visual.baseline.dir` | `src/test/resources/visual` | read and written in the source tree |
-| `kctf.visual.output.dir` | `target/visual` | failure images and report |
-| `kctf.visual.runtime` | detected | overrides `keycloak-<major>` |
-| `kctf.visual.environment` | unset | names the reference environment; stored with the baselines |
-| `kctf.visual.environment.mismatch` | `auto` | `auto`, `skip`, `fail` or `compare` |
-| `kctf.visual.update.force` | `false` | allows updating baselines recorded in another environment |
-| `kctf.visual.pixelTolerance` | `0.1` | default per-pixel tolerance |
-| `kctf.visual.maxDifferentPercent` | `0` | default share of differing pixels |
-| `kctf.visual.timeout` | `10000` | screenshot timeout in ms |
-
-The viewport comes from the Playwright session (`kctf.playwright.viewport`, 1280x800 by default); `VisualOptions.viewport(w, h)` changes it for one call.
-
-## Options
-
-`VisualOptions` is immutable, so a constant can be shared: `mask(selectors or locators)`, `pixelTolerance`, `maxDifferentPercent`, `viewport`, `viewportOnly` (the default captures the full page), `style(css)` (extra CSS for the capture only), `darkColorScheme()` and `comparer(ImageComparer)`. `assertMatches(name, browserSession)` takes the Playwright session of an engine-neutral journey (`visual.assertMatches("login", flow.browser())`; other engines are refused with a pointer to the image overload), `assertMatches(name, locator)` captures one element, and `assertMatches(name, BufferedImage)` compares an image from another source such as Selenium.
-
-## Unresolved message keys
-
-`assertNoUnresolvedMessageKeys(page, allowed...)` scans the visible text, the title and the attributes people see (button values, placeholders, titles, aria-labels, alt texts) for `${key}`, `???key???` and a whole line that is a single camelCase key such as `doLogIn`. A user name like `jDoe` looks the same, so pass it as `allowed`. It catches missing translations in a custom theme without any baseline. `MessageKeys.findIn(text)` is plain string logic and also works on mail bodies.

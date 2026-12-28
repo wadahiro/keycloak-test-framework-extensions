@@ -92,6 +92,41 @@ public class WebAuthnRegistrationIT {
         }
     }
 
+    /**
+     * With passkeys enabled on the stock login page, the browser offers a stored passkey by itself (conditional UI) and
+     * the virtual authenticator accepts, so the user is signed in without typing or clicking anything.
+     */
+    @Test
+    void aStoredPasskeySignsInWhenTheLoginPageOpens() {
+        assumePasskeysReplaceThePassword();
+        enableRequiredAction("webauthn-register-passwordless");
+        var original = realm.admin().toRepresentation();
+        setPasskeysOnTheLoginPage();
+        var page = pw.page();
+        try (VirtualAuthenticator passkey = VirtualAuthenticator.attach(page)) {
+            var register = app.startLogin();
+            register.login("nina", "secret");
+            registerPasskey(page);
+            assertTrue(register.awaitAuthorizationResponse().redirected(), "registration did not complete the login");
+
+            pw.context().clearCookies();
+            var result = app.startLogin().awaitAuthorizationResponse();
+            assertTrue(result.redirected(), "the passkey did not sign in by itself: " + page.url());
+        } finally {
+            original.setWebAuthnPolicyPasswordlessPasskeysEnabled(false);
+            realm.admin().update(original);
+        }
+    }
+
+    private void setPasskeysOnTheLoginPage() {
+        // Keycloak replaces the WebAuthn policy as a whole, so change the realm's own representation.
+        var representation = realm.admin().toRepresentation();
+        representation.setWebAuthnPolicyPasswordlessPasskeysEnabled(true);
+        representation.setWebAuthnPolicyPasswordlessRequireResidentKey("Yes");
+        representation.setWebAuthnPolicyPasswordlessUserVerificationRequirement("required");
+        realm.admin().update(representation);
+    }
+
     /** The sign-in button is #authenticateWebAuthnButton; Keycloak 15 gives it no id. */
     private static void signInWithPasskey(com.microsoft.playwright.Page page) {
         page.locator("#authenticateWebAuthnButton, #kc-form-buttons input[type=button]").click();
@@ -204,6 +239,8 @@ public class WebAuthnRegistrationIT {
                     .requiredActions("webauthn-register"),
                     UserBuilder.create("quentin").password("secret").email("quentin@example.org").name("Quentin", "Passkey")
                             .requiredActions("webauthn-register"),
+                    UserBuilder.create("nina").password("secret").email("nina@example.org").name("Nina", "Passkey")
+                            .requiredActions("webauthn-register-passwordless"),
                     UserBuilder.create("pat").password("secret").email("pat@example.org").name("Pat", "Passwordless")
                             .requiredActions("webauthn-register-passwordless"));
         }

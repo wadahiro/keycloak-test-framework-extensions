@@ -3,7 +3,7 @@
   <groupId>io.github.wadahiro.keycloak.testframework</groupId>
   <artifactId>keycloak-test-framework-quarkus</artifactId>
   <versioning>
-    <release>0.12.0</release>
+    <release>0.13.0</release>
     <versions>
       <version>0.2.0</version>
       <version>0.3.0</version>
@@ -17,7 +17,8 @@
       <version>0.10.0</version>
       <version>0.11.0</version>
       <version>0.12.0</version>
+      <version>0.13.0</version>
     </versions>
-    <lastUpdated>20261227053520</lastUpdated>
+    <lastUpdated>20261228035342</lastUpdated>
   </versioning>
 </metadata>

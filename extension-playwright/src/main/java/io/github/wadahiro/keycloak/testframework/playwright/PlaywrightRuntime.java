@@ -32,7 +32,7 @@ public final class PlaywrightRuntime implements AutoCloseable {
             if (pw != null) pw.close();
             throw new IllegalStateException("Could not start Playwright browser '" + settings.browser + "': " + e.getMessage()
                     + "\nInstall the browser with: mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI"
-                    + " -Dexec.args=\"install --with-deps " + settings.browser + "\""
+                    + " -Dexec.classpathScope=test -Dexec.args=\"install --with-deps " + settings.browser + "\""
                     + "\nThe browser cache can be relocated with PLAYWRIGHT_BROWSERS_PATH; "
                     + "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 disables the automatic download.", e);
         }

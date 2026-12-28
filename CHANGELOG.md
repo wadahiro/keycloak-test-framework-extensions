@@ -1,3 +1,20 @@
+## [0.13.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.12.0...v0.13.0) (2026-12-28)
+
+### ⚠ BREAKING CHANGES
+
+* BrowserSession.fill and click throw AssertionError, naming
+the URL, instead of the engine's timeout exception. Code that catches a
+RuntimeException from them has to catch AssertionError.
+
+### Features
+
+* run the OAuth client's browser methods in Playwright ([8d036fa](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/8d036fa6e3b9cd8ca8dfac90297611decb946e4d))
+* sign in to themes that keep only the field names ([4b4c6c4](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/4b4c6c4dc1b05679e60a5ffe3eca5a0589b9dcd1))
+
+### Bug Fixes
+
+* give a Playwright install command that runs from a test-scoped dependency ([48ff7e5](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/48ff7e50f6fe218800e1c7fab09a441a8b78f6df))
+
 ## [0.12.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.11.0...v0.12.0) (2026-12-27)
 
 ### Features

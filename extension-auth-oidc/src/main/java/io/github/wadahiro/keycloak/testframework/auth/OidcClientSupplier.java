@@ -27,6 +27,18 @@ import org.keycloak.testframework.util.ApiUtil;
 
 /** Creates the {@link OidcClient} for {@link InjectOidcClient}, like the Framework's OAuth client supplier. */
 public final class OidcClientSupplier implements Supplier<OidcClient, InjectOidcClient> {
+    /**
+     * Makes {@code realmRef} part of the instance's identity. The Framework looks instances up by type and ref only,
+     * so {@link #compatible} alone cannot keep two fields that differ in {@code realmRef} apart: the second one would
+     * get the first one's client. Without a {@code realmRef} the ref is unchanged.
+     */
+    @Override
+    public String getRef(InjectOidcClient annotation) {
+        return annotation.realmRef().isEmpty()
+                ? Supplier.super.getRef(annotation)
+                : annotation.ref() + "@" + annotation.realmRef();
+    }
+
     @Override
     public List<Dependency> getDependencies(RequestedInstance<OidcClient, InjectOidcClient> context) {
         InjectOidcClient annotation = context.getAnnotation();
@@ -81,6 +93,7 @@ public final class OidcClientSupplier implements Supplier<OidcClient, InjectOidc
     public boolean compatible(InstanceContext<OidcClient, InjectOidcClient> a,
             RequestedInstance<OidcClient, InjectOidcClient> b) {
         return a.getAnnotation().ref().equals(b.getAnnotation().ref())
+                && a.getAnnotation().realmRef().equals(b.getAnnotation().realmRef())
                 && a.getAnnotation().browser() == b.getAnnotation().browser()
                 && a.getAnnotation().playwrightRef().equals(b.getAnnotation().playwrightRef());
     }

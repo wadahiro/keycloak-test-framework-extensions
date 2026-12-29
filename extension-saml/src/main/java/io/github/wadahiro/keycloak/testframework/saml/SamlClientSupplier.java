@@ -30,6 +30,18 @@ import org.keycloak.testframework.util.ApiUtil;
 public final class SamlClientSupplier implements Supplier<SamlClient, InjectSamlClient> {
     static final String ACS_POST_ATTRIBUTE = "saml_assertion_consumer_url_post";
 
+    /**
+     * Makes {@code realmRef} part of the instance's identity. The Framework looks instances up by type and ref only,
+     * so {@link #compatible} alone cannot keep two fields that differ in {@code realmRef} apart: the second one would
+     * get the first one's client. Without a {@code realmRef} the ref is unchanged.
+     */
+    @Override
+    public String getRef(InjectSamlClient annotation) {
+        return annotation.realmRef().isEmpty()
+                ? Supplier.super.getRef(annotation)
+                : annotation.ref() + "@" + annotation.realmRef();
+    }
+
     @Override
     public List<Dependency> getDependencies(RequestedInstance<SamlClient, InjectSamlClient> context) {
         InjectSamlClient annotation = context.getAnnotation();
@@ -135,6 +147,7 @@ public final class SamlClientSupplier implements Supplier<SamlClient, InjectSaml
     public boolean compatible(InstanceContext<SamlClient, InjectSamlClient> a,
             RequestedInstance<SamlClient, InjectSamlClient> b) {
         return a.getAnnotation().ref().equals(b.getAnnotation().ref())
+                && a.getAnnotation().realmRef().equals(b.getAnnotation().realmRef())
                 && a.getAnnotation().clientId().equals(b.getAnnotation().clientId())
                 && a.getAnnotation().config().equals(b.getAnnotation().config())
                 && a.getAnnotation().browser() == b.getAnnotation().browser()

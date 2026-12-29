@@ -1,3 +1,9 @@
+## [0.15.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.14.0...v0.15.0) (2026-12-29)
+
+### Features
+
+* preview any tolerance in the visual report ([b35539b](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/b35539b9e3d3921dc2b54f3040e436010f1c57cc))
+
 ## [0.14.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.13.2...v0.14.0) (2026-12-29)
 
 ### Features

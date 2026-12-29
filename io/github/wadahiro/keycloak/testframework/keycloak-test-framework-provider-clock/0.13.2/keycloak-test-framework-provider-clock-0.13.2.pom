@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.wadahiro.keycloak.testframework</groupId><artifactId>keycloak-test-framework-extensions-parent</artifactId><version>0.13.2</version></parent>
+  <artifactId>keycloak-test-framework-provider-clock</artifactId>
+  <name>Keycloak Test Framework Provider Clock</name>
+  <description>Makes the system clock reads of provider dependencies follow the clock of the Keycloak server under test.</description>
+  <properties><maven.compiler.release>11</maven.compiler.release><maven.compiler.testRelease>17</maven.compiler.testRelease></properties>
+  <dependencies>
+    <dependency><groupId>org.keycloak</groupId><artifactId>keycloak-common</artifactId><version>${framework.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.ow2.asm</groupId><artifactId>asm</artifactId><version>${asm.version}</version><scope>provided</scope></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency>
+  </dependencies>
+  <build><resources><resource><directory>src/main/resources</directory><filtering>true</filtering></resource></resources></build>
+</project>

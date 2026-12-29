@@ -1,3 +1,9 @@
+## [0.13.2](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.13.1...v0.13.2) (2026-12-29)
+
+### Bug Fixes
+
+* keep clients that differ only in realmRef apart ([8c8aa50](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/8c8aa503943c76317144a5b996a422221e9293a3))
+
 ## [0.13.1](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.13.0...v0.13.1) (2026-12-28)
 
 ### Bug Fixes

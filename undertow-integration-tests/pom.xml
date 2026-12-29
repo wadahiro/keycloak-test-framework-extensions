@@ -3,7 +3,7 @@
     <parent>
         <groupId>io.github.wadahiro.keycloak.testframework</groupId>
         <artifactId>keycloak-test-framework-extensions-parent</artifactId>
-        <version>0.14.0</version>
+        <version>0.14.1-SNAPSHOT</version>
     </parent>
     <artifactId>undertow-integration-tests</artifactId>
     <properties><maven.compiler.testRelease>21</maven.compiler.testRelease>

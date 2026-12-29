@@ -1,5 +1,7 @@
 package io.github.wadahiro.keycloak.testframework.visual;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -12,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
+import javax.imageio.ImageIO;
 
 import org.jboss.logging.Logger;
 
@@ -78,9 +82,22 @@ final class VisualReport {
         m.put("expected", image(r.expected(), d.expected()));
         m.put("actual", image(r.actual(), d.actual()));
         m.put("diff", embed(r.diff()));
-        m.put("regions", d.regions().boxes().stream()
-                .map(b -> Map.of("x", b.x(), "y", b.y(), "w", b.w(), "h", b.h(), "pixels", b.pixels())).toList());
+        m.put("pixels", d.pixels());
+        m.put("regions", boxes(d.regions()));
         m.put("regionsTotal", d.regions().total());
+        m.put("maxPercent", d.allowedPercent());
+        m.put("map", null);
+        m.put("hint", null);
+        PerceptualComparer.Thresholds thresholds = d.thresholds();
+        if (thresholds != null) {
+            m.put("map", Map.of("src", embed(thresholds.image()), "stepSum", thresholds.stepSum(), "antialiased", thresholds.antialiased()));
+            double hint = PerceptualComparer.HINT_STEP / 1000.0;
+            if (hint < d.tolerance() && thresholds.differingAtHint() > d.pixels()) {
+                double total = thresholds.image().getWidth() * (double) thresholds.image().getHeight();
+                m.put("hint", Map.of("tolerance", hint, "pixels", thresholds.differingAtHint(),
+                        "percent", VisualEngine.percent(100 * thresholds.differingAtHint() / total)));
+            }
+        }
         m.put("baseline", baseline(r.baseline()));
         m.put("update", update(r.status()));
         m.put("message", r.message());
@@ -94,10 +111,29 @@ final class VisualReport {
         return Map.of("src", embed(file), "w", size.width(), "h", size.height());
     }
 
+    private static List<Map<String, Object>> boxes(DiffRegions.Regions regions) {
+        return regions.boxes().stream()
+                .map(b -> Map.<String, Object>of("x", b.x(), "y", b.y(), "w", b.w(), "h", b.h(), "pixels", b.pixels())).toList();
+    }
+
+    private static String embed(BufferedImage image) {
+        try {
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(image, "png", png);
+            return dataUri(png.toByteArray());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String dataUri(byte[] png) {
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+    }
+
     private static String embed(Path file) {
         if (file == null) return null;
         try {
-            return "data:image/png;base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(file));
+            return dataUri(Files.readAllBytes(file));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

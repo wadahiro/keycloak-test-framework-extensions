@@ -16,7 +16,16 @@
       width: d => 'width ' + d + ' px', height: d => 'height ' + d + ' px',
       changedRegions: (total, shown, size, at) => total + (total === 1 ? ' changed region' : ' changed regions')
         + (total > shown ? ' (' + shown + ' largest shown)' : '') + ', largest ' + size + ' at ' + at,
-      differ: (percent, allowed) => percent + ' of pixels differ (allowed ' + allowed + ')',
+      differ: (percent, tolerance, allowed) => percent + ' of pixels differ at tolerance ' + tolerance + ' (allowed ' + allowed + ')',
+      comparedAt: tolerance => 'compared at tolerance ' + tolerance,
+      preview: (tolerance, percent, delta) => 'Preview at ' + tolerance + ': ' + percent + ' of pixels differ (' + delta + ' px than the check)',
+      wouldPass: 'would pass', wouldFail: 'would still fail', loosening: 'a looser tolerance can hide pale changes',
+      grey: levels => 'Grey levels up to ' + levels + ' of 255 apart count as equal (approximate for colours)',
+      reset: 'Back to the check', curve: 'Differing pixels by tolerance', number: 'Tolerance value',
+      unavailable: 'Previewing other tolerances is not available in this browser.',
+      property: 'For every check, in the test configuration', option: 'For this call only', notApplied: 'The verdict changes only when the tests run again.',
+      more: (count, tolerance, percent) => count + (count === 1 ? ' more pixel differs' : ' more pixels differ') + ' at tolerance ' + tolerance + ' (' + percent + ' in total)',
+      show: 'Show', tolerance: 'Tolerance',
       missingBaseline: 'There is no baseline yet. Review this capture before recording it.',
       otherEnvironment: (recorded, current) => 'Not compared. Baselines: ' + recorded + '. This run: ' + current + '.',
       replaced: 'The baseline was replaced.', recorded: 'A new baseline was recorded.',
@@ -30,7 +39,7 @@
       baseline: 'Baseline', update: 'If the change is intended, rerun on the reference environment with', message: 'Failure message',
       copy: 'Copy', copied: 'Copied', selectAndCopy: 'Select and copy',
       keyboard: 'Keyboard shortcuts',
-      help: ['check', 'changed region', 'view', 'boxes on/off', 'fit / 100%', 'this help']
+      help: ['check', 'changed region', 'view', 'boxes on/off', 'fit / 100%', 'tolerance', 'back to the check', 'this help']
     },
     ja: {
       title: 'ビジュアルレポート', filter: '状態で絞り込む', checks: 'チェック一覧', language: '言語',
@@ -44,7 +53,16 @@
       width: d => '幅 ' + d + 'px', height: d => '高さ ' + d + 'px',
       changedRegions: (total, shown, size, at) => '変化した箇所は' + total + 'つ'
         + (total > shown ? '(大きい順に' + shown + 'つを表示)' : '') + '、最大は ' + at + ' の ' + size,
-      differ: (percent, allowed) => percent + ' のピクセルが不一致(許容 ' + allowed + ')',
+      differ: (percent, tolerance, allowed) => '許容値 ' + tolerance + ' で ' + percent + ' のピクセルが不一致(許容割合 ' + allowed + ')',
+      comparedAt: tolerance => '許容値 ' + tolerance + ' で比較',
+      preview: (tolerance, percent, delta) => '許容値 ' + tolerance + ' でのプレビュー: ' + percent + ' のピクセルが不一致(判定時より ' + delta + ' ピクセル)',
+      wouldPass: '合格になる', wouldFail: '不合格のまま', loosening: '緩めると淡い変更を見逃すことがあります',
+      grey: levels => '明るさ ' + levels + '/255 の差までは同一とみなします(色の差は目安)',
+      reset: '判定値に戻す', curve: '許容値ごとの不一致ピクセル数', number: '許容値の数値',
+      unavailable: 'このブラウザでは別の許容値のプレビューができません。',
+      property: 'すべてのチェックに適用(テストの設定)', option: 'この呼び出しだけに適用', notApplied: '判定が変わるのはテストを再実行したときです。',
+      more: (count, tolerance, percent) => '許容値 ' + tolerance + ' では、さらに ' + count + ' ピクセルが不一致(合計 ' + percent + ')',
+      show: '表示する', tolerance: '許容値',
       missingBaseline: 'ベースラインがまだありません。内容を確認してから記録してください。',
       otherEnvironment: (recorded, current) => '比較していません。ベースラインの環境: ' + recorded + ' / 今回の環境: ' + current,
       replaced: 'ベースラインを置き換えました。', recorded: '新しいベースラインを記録しました。',
@@ -58,7 +76,7 @@
       baseline: 'ベースライン', update: '意図した変更なら、基準環境で次を指定して再実行', message: '失敗メッセージ',
       copy: 'コピー', copied: 'コピーしました', selectAndCopy: '選択してコピーしてください',
       keyboard: 'キーボード操作',
-      help: ['チェックの移動', '変化箇所の移動', '比較方法', '枠の表示/非表示', '幅合わせ / 100%', 'このヘルプ']
+      help: ['チェックの移動', '変化箇所の移動', '比較方法', '枠の表示/非表示', '幅合わせ / 100%', '許容値', '判定値に戻す', 'このヘルプ']
     }
   };
   const ICONS = {
@@ -97,8 +115,120 @@
   const items = data.items.slice().sort((a, b) => a.runtime.localeCompare(b.runtime)
     || STATUS[a.status].rank - STATUS[b.status].rank || base(a.name).localeCompare(base(b.name)) || a.name.localeCompare(b.name));
 
-  const state = { filter: null, item: null, mode: 'swipe', boxes: true, actualSize: false, region: -1, timer: null };
+  const state = { filter: null, item: null, mode: 'swipe', boxes: true, actualSize: false, region: -1, tolerance: null, values: null, loading: null, frame: 0, timer: null };
   let view = null;
+
+  // the previewed tolerance stays while moving from check to check; null is each check's own one
+  const CHIPS = [0.01, 0.03, 0.05, 0.1];
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  const previewing = () => state.tolerance !== null && state.values !== null && state.tolerance !== state.item.tolerance;
+
+  // Same result as VisualEngine.percent.
+  const percentText = value => value > 0 && value < 0.01 ? '<0.01%' : value.toFixed(2) + '%';
+
+  // The selected check as seen at the previewed tolerance.
+  function shown() {
+    if (!previewing()) return state.item;
+    const values = state.values;
+    const step = Math.floor(state.tolerance * 1000 + 1e-9);
+    if (values.cache.step !== step) {
+      const pixels = values.above[Math.min(step, 1000)];
+      values.cache = { step: step, pixels: pixels, percent: percentText(100 * pixels / values.m.length), ...regionsAt(values, step) };
+    }
+    return { ...state.item, ...values.cache, tolerance: state.tolerance };
+  }
+
+  // Reads the threshold map; see PerceptualComparer.thresholds for its encoding.
+  async function decode(map) {
+    const image = new Image();
+    image.src = map.src;
+    await image.decode();
+    const surface = document.createElement('canvas');
+    surface.width = image.naturalWidth;
+    surface.height = image.naturalHeight;
+    const context = surface.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const data = context.getImageData(0, 0, surface.width, surface.height).data;
+    const count = surface.width * surface.height;
+    const m = new Uint16Array(count), aa = new Uint8Array(count), histogram = new Int32Array(1002);
+    let stepSum = 0, forgiven = 0;
+    for (let i = 0; i < count; i++) {
+      m[i] = data[i * 4] << 8 | data[i * 4 + 1];
+      aa[i] = data[i * 4 + 2];
+      stepSum += m[i];
+      forgiven += aa[i];
+      if (m[i] && !aa[i]) histogram[Math.min(m[i], 1001)]++;
+    }
+    // some privacy settings alter what a canvas returns
+    if (stepSum !== map.stepSum || forgiven !== map.antialiased) throw new Error('The threshold map was altered');
+    const above = new Int32Array(1001);
+    for (let k = 1000, sum = 0; k >= 0; k--) above[k] = sum += histogram[k + 1];
+    return { w: surface.width, h: surface.height, m: m, aa: aa, above: above, cache: {} };
+  }
+
+  // The same grouping as DiffRegions.find, which the report is verified against.
+  function regionsAt(values, step) {
+    const CELL = 8, PADDING = 4, LIMIT = 20;
+    const { w: width, h: height, m, aa } = values;
+    const cols = Math.ceil(width / CELL), rows = Math.ceil(height / CELL);
+    const cells = new Array(cols * rows);
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        if (m[i] <= step || aa[i]) continue;
+        const at = Math.floor(y / CELL) * cols + Math.floor(x / CELL);
+        const c = cells[at] || (cells[at] = [x, y, x, y, 0]);
+        c[0] = Math.min(c[0], x);
+        c[2] = Math.max(c[2], x);
+        c[3] = y;
+        c[4]++;
+      }
+    }
+    const around = (i, visit) => {
+      const cx = i % cols, cy = Math.floor(i / cols);
+      for (let y = Math.max(cy - 1, 0); y <= Math.min(cy + 1, rows - 1); y++) {
+        for (let x = Math.max(cx - 1, 0); x <= Math.min(cx + 1, cols - 1); x++) visit(y * cols + x);
+      }
+    };
+    const grown = new Uint8Array(cols * rows);
+    cells.forEach((c, i) => around(i, at => { grown[at] = 1; }));
+    const boxes = [];
+    for (let start = 0; start < grown.length; start++) {
+      if (!grown[start]) continue;
+      grown[start] = 0;
+      const queue = [start];
+      let minX = width, minY = height, maxX = -1, maxY = -1, pixels = 0;
+      for (let head = 0; head < queue.length; head++) {
+        const c = cells[queue[head]];
+        if (c) {
+          minX = Math.min(minX, c[0]);
+          minY = Math.min(minY, c[1]);
+          maxX = Math.max(maxX, c[2]);
+          maxY = Math.max(maxY, c[3]);
+          pixels += c[4];
+        }
+        around(queue[head], at => { if (grown[at]) { grown[at] = 0; queue.push(at); } });
+      }
+      const x = Math.max(minX - PADDING, 0), y = Math.max(minY - PADDING, 0);
+      boxes.push({ x: x, y: y, w: Math.min(maxX + 1 + PADDING, width) - x, h: Math.min(maxY + 1 + PADDING, height) - y, pixels: pixels });
+    }
+    for (let merged = true; merged;) {
+      merged = false;
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = boxes.length - 1; j > i; j--) {
+          const a = boxes[i], b = boxes[j];
+          if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) {
+            const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+            boxes[i] = { x: x, y: y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y, pixels: a.pixels + b.pixels };
+            boxes.splice(j, 1);
+            merged = true;
+          }
+        }
+      }
+    }
+    boxes.sort((a, b) => b.w * b.h - a.w * a.h || a.y - b.y || a.x - b.x);
+    return { regions: boxes.slice(0, LIMIT), regionsTotal: boxes.length };
+  }
 
   function el(tag, attributes, ...children) {
     const node = document.createElement(tag);
@@ -154,6 +284,7 @@
     if (current) current.scrollIntoView({ block: 'nearest' });
   }
 
+  // Always about the check itself; a preview never changes it.
   function headline(item) {
     const parts = [];
     if (item.status === 'SIZE_MISMATCH') {
@@ -165,7 +296,8 @@
       const largest = item.regions[0];
       parts.push(t.changedRegions(item.regionsTotal, item.regions.length, largest.w + '×' + largest.h, '(' + largest.x + ', ' + largest.y + ')'));
     }
-    if (item.status === 'MISMATCH') parts.push(t.differ(item.percent, item.allowed));
+    if (item.status === 'MISMATCH') parts.push(t.differ(item.percent, item.tolerance, item.allowed));
+    else if (comparable(item)) parts.push(t.comparedAt(item.tolerance));
     if (item.status === 'MISSING_BASELINE') parts.push(t.missingBaseline);
     if (item.status === 'ENVIRONMENT_MISMATCH') parts.push(t.otherEnvironment(item.recordedEnvironment, item.currentEnvironment));
     if (item.status === 'BASELINE_WRITTEN') parts.push(item.expected ? t.replaced : t.recorded);
@@ -224,7 +356,7 @@
 
   function renderStage() {
     clearInterval(state.timer);
-    const item = state.item;
+    const item = shown();
     const stage = view.stage;
     const c = canvas(item);
     const [before, after] = labels(item);
@@ -275,24 +407,45 @@
       stage.replaceChildren(el('div', { class: 'group' }, t.showing, caption, toggle), frame(item, c, expected(), top));
     } else {
       const outside = missing(item, c);
-      stage.replaceChildren(pane(t.diffCaption + (outside.length ? t.diffOutside : ''),
-        frame(item, c, layer(item.diff, c, c, t.differences), ...outside)));
+      // the diff image is the check's own; any other tolerance is drawn from the map over the faded capture
+      let layers;
+      if (item.diff && !previewing()) layers = [layer(item.diff, c, c, t.differences)];
+      else if (state.values) {
+        const faded = actual();
+        faded.classList.add('faded');
+        layers = [faded, el('div', { class: 'layer marks' }, marks(state.values, previewing() ? state.values.cache.step : Math.floor(item.tolerance * 1000 + 1e-9)))];
+      } else layers = [actual()]; // replaced by the diff once the map is read
+      stage.replaceChildren(pane(t.diffCaption + (outside.length ? t.diffOutside : ''), frame(item, c, ...layers, ...outside)));
     }
   }
 
+  function marks(values, step) {
+    const surface = el('canvas', { width: values.w, height: values.h, role: 'img', 'aria-label': t.differences });
+    const context = surface.getContext('2d');
+    const image = context.createImageData(values.w, values.h);
+    for (let i = 0; i < values.m.length; i++) {
+      if (values.m[i] <= step) continue;
+      image.data.set(values.aa[i] ? [255, 255, 0, 255] : [255, 0, 0, 255], i * 4);
+    }
+    context.putImageData(image, 0, 0);
+    return surface;
+  }
+
+  const hasDiff = item => Boolean(item.diff || item.map);
+
   function setMode(mode) {
-    if (!comparable(state.item) || (mode === 'diff' && !state.item.diff)) return;
+    if (!comparable(state.item) || (mode === 'diff' && !hasDiff(state.item))) return;
     state.mode = mode;
     renderStage();
   }
 
   function focusRegion(step) {
-    const count = state.item.regions.length;
+    const count = shown().regions.length;
     if (!count) return;
     state.region = state.region < 0 ? (step > 0 ? 0 : count - 1) : (state.region + step + count) % count;
     state.boxes = true;
     applyToggles();
-    const region = state.item.regions[state.region];
+    const region = shown().regions[state.region];
     if (state.mode === 'swipe' && view.slider) {
       view.slider.value = dividerFor(region, canvas(state.item).w);
       view.slider.dispatchEvent(new Event('input'));
@@ -308,6 +461,8 @@
       }
     });
     const first = view.stage.querySelector('.box.current');
+    // the toolbar sticks to the top and wraps in narrow windows
+    view.root.style.setProperty('--toolbar', view.root.querySelector('.toolbar').offsetHeight + 'px');
     if (first) first.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
@@ -333,8 +488,114 @@
     return el('div', { class: 'copy' }, el('span', {}, label), el('code', {}, text), copy(text));
   }
 
+  // Everything that depends on the previewed tolerance, except the views: rebuilding those would move the sliders.
+  function refresh() {
+    const item = shown();
+    const preview = previewing();
+    state.region = -1;
+    view.root.classList.toggle('previewing', preview);
+    view.position.textContent = '– / ' + item.regions.length;
+    if (view.regions) view.regions.hidden = !item.regions.length;
+    if (state.mode === 'diff') renderStage();
+    else {
+      const c = canvas(state.item);
+      view.stage.querySelectorAll('.frame').forEach(holder => {
+        holder.querySelectorAll('.box').forEach(box => box.remove());
+        holder.append(...boxes(item, c.w, c.h));
+      });
+    }
+    if (!state.item.map) return;
+    renderStatus(item, preview);
+    syncControls();
+  }
+
+  // The line below the headline: the hint at the check's tolerance, or what a preview would mean.
+  function renderStatus(item, preview) {
+    const check = state.item;
+    view.copies.replaceChildren();
+    if (!preview) {
+      view.status.className = 'status';
+      view.status.replaceChildren();
+      if (check.hint && state.values) {
+        view.status.append(t.more(check.hint.pixels - check.pixels, check.hint.tolerance, check.hint.percent) + ' ',
+          el('button', { type: 'button', onclick: () => { setTolerance(check.hint.tolerance); view.number.focus(); } }, t.show));
+      }
+      return;
+    }
+    const delta = item.pixels - check.pixels;
+    const parts = [t.preview(item.tolerance, item.percent, (delta > 0 ? '+' : '') + delta)];
+    if (check.status === 'MISMATCH') {
+      const passes = 100 * item.pixels / state.values.m.length <= check.maxPercent;
+      parts.push(passes ? t.wouldPass : t.wouldFail);
+      if (passes && item.tolerance > check.tolerance) parts.push(t.loosening);
+    }
+    view.status.className = 'status preview';
+    view.status.replaceChildren(parts.join(' · ') + ' ',
+      el('button', { type: 'button', onclick: () => setTolerance(null) }, t.reset));
+    view.copies.append(
+      copyRow(t.property, '-Dkctf.visual.pixelTolerance=' + item.tolerance),
+      copyRow(t.option, 'VisualOptions.defaults().pixelTolerance(' + item.tolerance + ')'),
+      el('div', {}, t.notApplied));
+  }
+
+  function syncControls() {
+    const value = state.tolerance === null ? state.item.tolerance : state.tolerance;
+    view.range.value = value;
+    if (document.activeElement !== view.number) view.number.value = value;
+    view.grey.textContent = t.grey(Math.min(Math.floor(264 * value + 1e-9), 255));
+    const apart = Math.min(Math.floor(264 * value + 1e-9), 255), from = Math.floor((255 - apart) / 2);
+    view.swatches.forEach((swatch, i) => {
+      const level = from + i * apart;
+      swatch.style.background = 'rgb(' + level + ',' + level + ',' + level + ')';
+    });
+    view.chips.forEach((button, i) => button.setAttribute('aria-pressed', String(CHIPS[i] === value)));
+  }
+
+  function setTolerance(value) {
+    state.tolerance = value === null || value === state.item.tolerance ? null : value;
+    cancelAnimationFrame(state.frame);
+    state.frame = requestAnimationFrame(refresh);
+  }
+
+  function drawCurve() {
+    const values = state.values, max = Number(view.range.max);
+    const top = Math.sqrt(values.above[0]) || 1;
+    let d = 'M0 28';
+    for (let k = 0; k <= Math.round(max * 1000); k++) d += ' L' + (k / (max * 1000) * 200).toFixed(1) + ' ' + (28 - Math.sqrt(values.above[k]) / top * 26).toFixed(1);
+    view.curve.setAttribute('d', d + ' L200 28 Z');
+  }
+
+  function toleranceControl(item) {
+    const max = Math.max(0.2, item.tolerance);
+    const range = el('input', { type: 'range', min: 0, max: max, step: 0.001, 'aria-label': t.tolerance });
+    range.addEventListener('input', () => setTolerance(Number(range.value)));
+    const number = el('input', { type: 'number', min: 0, max: 1, step: 0.001, 'aria-label': t.number });
+    number.addEventListener('input', () => {
+      const value = Number(number.value);
+      if (number.value !== '' && value >= 0 && value <= 1) setTolerance(value);
+    });
+    number.addEventListener('blur', () => syncControls());
+    const svg = document.createElementNS(SVG, 'svg');
+    const curve = document.createElementNS(SVG, 'path');
+    svg.setAttribute('viewBox', '0 0 200 28');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.append(curve);
+    // the thumb travels between half a thumb from either end, and the curve and marker must line up with it
+    const marker = el('span', { class: 'check-mark', title: t.comparedAt(item.tolerance),
+      style: 'left:calc(8px + (100% - 16px) * ' + item.tolerance / max + ')' }, '▲');
+    const chips = CHIPS.map(value => el('button', { type: 'button', onclick: () => setTolerance(value) }, String(value)));
+    view.range = range;
+    view.number = number;
+    view.curve = curve;
+    view.chips = chips;
+    return el('div', { class: 'group tolerance', role: 'group', 'aria-label': t.tolerance, title: t.curve },
+      t.tolerance, el('div', { class: 'track' }, svg, range, marker), number, ...chips);
+  }
+
   function select(item) {
     clearInterval(state.timer);
+    state.values = null;
     state.item = item || null;
     state.region = -1;
     const detail = document.getElementById('detail');
@@ -347,38 +608,70 @@
     state.mode = item.status === 'SIZE_MISMATCH' ? 'side' : 'swipe';
 
     const tabs = comparable(item) ? MODES.map((mode, i) => [mode, el('button', {
-      type: 'button', role: 'tab', title: t.key(i + 1), disabled: mode === 'diff' && !item.diff, onclick: () => setMode(mode)
+      type: 'button', role: 'tab', title: t.key(i + 1), disabled: mode === 'diff' && !hasDiff(item), onclick: () => setMode(mode)
     }, t.modes[mode])]) : [];
     const stage = el('div', { class: 'stage' });
-    const position = el('span', {}, '– / ' + item.regions.length);
-    const boxesButton = item.regions.length ? el('button', {
+    const position = el('span', {});
+    // another tolerance can find regions where the check's own one found none
+    const hasRegions = item.regions.length || item.map;
+    const boxesButton = hasRegions ? el('button', {
       type: 'button', title: t.key('D'), onclick: () => { state.boxes = !state.boxes; applyToggles(); }
     }, t.boxes) : null;
     const zoom = el('button', { type: 'button', title: t.key('Space'), onclick: () => { state.actualSize = !state.actualSize; applyToggles(); } });
-    view = { root: detail, stage: stage, tabs: tabs, position: position, boxes: boxesButton, zoom: zoom, slider: null };
+    const regions = hasRegions ? el('div', { class: 'group' },
+      el('button', { type: 'button', title: t.key('K'), 'aria-label': t.previousRegion, onclick: () => focusRegion(-1) }, '‹'),
+      position,
+      el('button', { type: 'button', title: t.key('J'), 'aria-label': t.nextRegion, onclick: () => focusRegion(1) }, '›'),
+      boxesButton) : null;
+    const summary = el('p', { class: 'headline' });
+    const status = el('p', { class: 'status' });
+    const copies = el('div', { class: 'actions' });
+    view = { root: detail, stage: stage, tabs: tabs, position: position, boxes: boxesButton, zoom: zoom, slider: null,
+      regions: regions, status: status, copies: copies };
+    const tolerance = item.map ? toleranceControl(item) : null;
+    view.grey = el('span', {});
+    view.swatches = [el('span', { class: 'swatch' }), el('span', { class: 'swatch' })];
+    summary.textContent = headline(item);
 
     detail.replaceChildren(
       el('h2', {}, item.name + ' ', el('span', { class: 'tag' }, item.runtime), badge(item.status)),
-      el('p', { class: 'headline' }, headline(item)),
+      summary,
+      item.map ? el('div', { class: 'meaning' }, ...view.swatches, view.grey) : null,
+      item.map ? status : null,
       el('div', { class: 'toolbar' },
         tabs.length ? el('div', { class: 'group', role: 'tablist', 'aria-label': t.view }, ...tabs.map(t => t[1])) : null,
-        item.regions.length ? el('div', { class: 'group' },
-          el('button', { type: 'button', title: t.key('K'), 'aria-label': t.previousRegion, onclick: () => focusRegion(-1) }, '‹'),
-          position,
-          el('button', { type: 'button', title: t.key('J'), 'aria-label': t.nextRegion, onclick: () => focusRegion(1) }, '›'),
-          boxesButton) : null,
-        zoom),
+        regions,
+        zoom,
+        tolerance),
       stage,
+      copies,
       el('div', { class: 'actions' },
         copyRow(t.baseline, item.baseline),
         item.update ? copyRow(t.update, item.update) : null,
         item.message ? el('details', {}, el('summary', {}, t.message), el('pre', {}, item.message)) : null));
     applyToggles();
     renderStage();
+    refresh();
+    if (item.map) readMap(item);
     detail.scrollTop = 0;
     // scrolls only when the biggest change is out of sight, to keep the headline on screen
     const box = stage.querySelector('.box[data-region="0"]');
     if (box && box.getBoundingClientRect().bottom > detail.getBoundingClientRect().bottom) box.scrollIntoView({ block: 'center' });
+  }
+
+  function readMap(item) {
+    decode(item.map).then(values => {
+      if (state.item !== item) return; // another check was selected meanwhile
+      state.values = values;
+      drawCurve();
+      if (state.mode === 'diff') renderStage();
+      refresh();
+    }).catch(error => {
+      console.warn(error);
+      if (state.item !== item) return;
+      view.status.textContent = t.unavailable;
+      view.root.querySelector('.tolerance').remove();
+    });
   }
 
   function move(step) {
@@ -443,7 +736,7 @@
     document.getElementById('list').setAttribute('aria-label', t.checks);
     label(document.getElementById('language'), t.language);
     label(document.getElementById('help-button'), t.keyboard);
-    const keys = [['↑', '↓'], ['J', 'K'], ['1–5'], ['D'], ['Space'], ['?']];
+    const keys = [['↑', '↓'], ['J', 'K'], ['1–5'], ['D'], ['Space'], ['[', ']'], ['0'], ['?']];
     document.getElementById('help').replaceChildren(...keys.flatMap((group, i) =>
       [i > 0 ? ' · ' : '', ...group.map(key => el('kbd', {}, key)), ' ' + t.help[i]]));
     applyTheme();
@@ -465,12 +758,16 @@
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const tag = event.target.tagName;
-    if (tag === 'SELECT') return;
+    if (tag === 'SELECT' || event.target.type === 'number') return;
     if (event.key === '?') toggleHelp();
     else if (!state.item) return;
     else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && tag !== 'INPUT') move(event.key === 'ArrowUp' ? -1 : 1);
     else if (event.key === 'j' || event.key === 'J') focusRegion(1);
     else if (event.key === 'k' || event.key === 'K') focusRegion(-1);
+    else if ((event.key === '[' || event.key === ']') && state.values) {
+      const value = (state.tolerance === null ? state.item.tolerance : state.tolerance) + (event.key === ']' ? 0.005 : -0.005);
+      setTolerance(Math.round(Math.min(Math.max(value, 0), 1) * 1000) / 1000);
+    } else if (event.key === '0' && state.values) setTolerance(null);
     else if (event.key === 'd' || event.key === 'D') { state.boxes = !state.boxes; applyToggles(); }
     else if (event.key >= '1' && event.key <= String(MODES.length)) setMode(MODES[Number(event.key) - 1]);
     else if (event.key === ' ' && !['INPUT', 'BUTTON', 'SUMMARY'].includes(tag)) { state.actualSize = !state.actualSize; applyToggles(); }

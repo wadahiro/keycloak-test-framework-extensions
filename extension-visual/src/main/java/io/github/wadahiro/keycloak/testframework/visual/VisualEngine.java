@@ -113,15 +113,22 @@ final class VisualEngine {
         BufferedImage expectedImage = toArgb(read(baseline));
         boolean sizeDiffers = expectedImage.getWidth() != actualArgb.getWidth() || expectedImage.getHeight() != actualArgb.getHeight();
         double percent;
-        BufferedImage diffImage = null;
+        long pixels;
+        BufferedImage diffImage;
+        BufferedImage comparedExpected = expectedImage, comparedActual = actualArgb;
         if (sizeDiffers) {
             percent = 100;
             int w = Math.max(expectedImage.getWidth(), actualArgb.getWidth());
             int h = Math.max(expectedImage.getHeight(), actualArgb.getHeight());
-            diffImage = comparer.compare(canvas(expectedImage, w, h), canvas(actualArgb, w, h), tolerance).diffImage();
+            comparedExpected = canvas(expectedImage, w, h);
+            comparedActual = canvas(actualArgb, w, h);
+            ImageComparer.Difference d = comparer.compare(comparedExpected, comparedActual, tolerance);
+            pixels = d.differentPixels();
+            diffImage = d.diffImage();
         } else {
             ImageComparer.Difference d = comparer.compare(expectedImage, actualArgb, tolerance);
-            percent = 100.0 * d.differentPixels() / ((double) actualArgb.getWidth() * actualArgb.getHeight());
+            pixels = d.differentPixels();
+            percent = 100.0 * pixels / ((double) actualArgb.getWidth() * actualArgb.getHeight());
             diffImage = d.diffImage() != null ? d.diffImage() : actualArgb;
         }
 
@@ -130,7 +137,9 @@ final class VisualEngine {
         }
         DiffRegions.Regions regions = comparer == PerceptualComparer.INSTANCE ? DiffRegions.find(diffImage) : DiffRegions.Regions.NONE;
         ReportDetail detail = new ReportDetail(dirName, ReportDetail.Size.of(expectedImage), ReportDetail.Size.of(actualArgb), regions,
-                maxPercent, tolerance, comparer.name(), mismatch ? recorded.describe() : "", mismatch ? env.describe() : "");
+                maxPercent, tolerance, comparer.name(), mismatch ? recorded.describe() : "", mismatch ? env.describe() : "",
+                pixels,
+                comparer == PerceptualComparer.INSTANCE ? PerceptualComparer.INSTANCE.thresholds(comparedExpected, comparedActual) : null);
         if (config.update == VisualConfig.Update.ALL) {
             write(expectedImage, expected);
             write(actualArgb, actual);

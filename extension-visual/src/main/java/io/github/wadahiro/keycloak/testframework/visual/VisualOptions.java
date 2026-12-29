@@ -57,7 +57,12 @@ public final class VisualOptions {
         return new VisualOptions(maskLocators, all, pixelTolerance, maxDifferentPercent, viewportWidth, viewportHeight, viewportOnly, comparer, style, dark);
     }
 
-    /** 0.0 (identical) to 1.0 (anything): how far two pixels may differ and still count as equal. Default 0.1. */
+    /**
+     * 0.0 (identical) to 1.0 (anything): how far two pixels may differ and still count as equal, as a fraction of the
+     * largest colour distance. Squared distances are compared, so the default 0.1 allows 1 % of the largest squared
+     * distance, which lets through pale changes: a grey level can move by 26 of 255. Lower it, for example to 0.03,
+     * where the capture is repeatable.
+     */
     public VisualOptions pixelTolerance(double tolerance) {
         return new VisualOptions(maskLocators, maskSelectors, tolerance, maxDifferentPercent, viewportWidth, viewportHeight, viewportOnly, comparer, style, dark);
     }

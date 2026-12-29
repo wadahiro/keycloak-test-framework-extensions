@@ -7,6 +7,8 @@ final class PerceptualComparer implements ImageComparer {
     static final PerceptualComparer INSTANCE = new PerceptualComparer();
     /** The colour that marks a differing pixel in the diff image. */
     static final int DIFFERENT = 0xFFFF0000;
+    /** The colour of a pixel that differs but is forgiven as anti-aliasing. */
+    static final int ANTIALIASED = 0xFFFFFF00;
     /** The largest possible YIQ delta. */
     private static final double MAX_YIQ = 35215;
 
@@ -21,7 +23,7 @@ final class PerceptualComparer implements ImageComparer {
         int[] a = pixels(expected), b = pixels(actual);
         BufferedImage diff = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         int[] out = new int[w * h];
-        double maxDelta = MAX_YIQ * tolerance * tolerance;
+        double maxDelta = maxDelta(tolerance);
         long count = 0;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
@@ -29,7 +31,7 @@ final class PerceptualComparer implements ImageComparer {
                 double delta = a[i] == b[i] ? 0 : colorDelta(a[i], b[i], false);
                 if (Math.abs(delta) > maxDelta) {
                     if (antialiased(a, x, y, w, h, b) || antialiased(b, x, y, w, h, a)) {
-                        out[i] = 0xFFFFFF00;
+                        out[i] = ANTIALIASED;
                     } else {
                         out[i] = DIFFERENT;
                         count++;
@@ -41,6 +43,47 @@ final class PerceptualComparer implements ImageComparer {
         }
         diff.setRGB(0, 0, w, h, out, 0, w);
         return new Difference(count, diff);
+    }
+
+    private static double maxDelta(double tolerance) {
+        return MAX_YIQ * tolerance * tolerance;
+    }
+
+    /**
+     * What the report needs to compare at any tolerance without knowing the colour metric. Per pixel, red and green
+     * hold the smallest tolerance step, in thousandths, at which it counts as equal (so it differs at {@code k / 1000}
+     * when the step is greater than {@code k}), and blue is 1 when it is forgiven as anti-aliasing.
+     * The sums let the reader verify that a browser returned the values unaltered.
+     */
+    record Thresholds(BufferedImage image, long stepSum, long antialiased, long differingAtHint) {}
+
+    /** A tolerance low enough to reveal pale changes, not so low that rendering noise shows up. */
+    static final int HINT_STEP = 30;
+
+    Thresholds thresholds(BufferedImage expected, BufferedImage actual) {
+        int w = expected.getWidth(), h = expected.getHeight();
+        int[] a = pixels(expected), b = pixels(actual);
+        int[] out = new int[w * h];
+        long sum = 0, forgiven = 0, atHint = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                double delta = a[i] == b[i] ? 0 : Math.abs(colorDelta(a[i], b[i], false));
+                if (delta == 0) continue;
+                int step = (int) Math.ceil(Math.sqrt(delta / MAX_YIQ) * 1000);
+                // settle rounding with the very expression compare() uses
+                while (step > 0 && !(delta > maxDelta((step - 1) / 1000.0))) step--;
+                while (delta > maxDelta(step / 1000.0)) step++;
+                boolean aa = antialiased(a, x, y, w, h, b) || antialiased(b, x, y, w, h, a);
+                out[i] = step << 8 | (aa ? 1 : 0);
+                sum += step;
+                if (aa) forgiven++;
+                else if (step > HINT_STEP) atHint++;
+            }
+        }
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, w, h, out, 0, w);
+        return new Thresholds(image, sum, forgiven, atHint);
     }
 
     private static int[] pixels(BufferedImage image) {

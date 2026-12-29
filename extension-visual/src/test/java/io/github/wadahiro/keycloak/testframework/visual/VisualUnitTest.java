@@ -206,6 +206,41 @@ class VisualUnitTest {
         assertEquals(ENV, BaselineEnvironment.read(file));
     }
 
+    /** The numbers the documentation gives for the scale of pixelTolerance. */
+    @Test
+    void toleranceScaleForGreyChanges() {
+        double[][] limits = {{0.1, 26}, {0.03, 7}, {0.01, 2}};
+        for (double[] limit : limits) {
+            int unnoticed = (int) limit[1];
+            BufferedImage a = solid(10, 10, new Color(200, 200, 200));
+            assertEquals(0, ImageComparer.perceptual().compare(a, solid(10, 10, new Color(200 + unnoticed, 200 + unnoticed, 200 + unnoticed)), limit[0]).differentPixels());
+            assertEquals(100, ImageComparer.perceptual().compare(a, solid(10, 10, new Color(201 + unnoticed, 201 + unnoticed, 201 + unnoticed)), limit[0]).differentPixels());
+        }
+    }
+
+    @Test
+    void thresholdMapAgreesWithTheComparerAtEveryTolerance() {
+        java.util.Random random = new java.util.Random(1);
+        BufferedImage a = solid(60, 60, Color.WHITE), b = solid(60, 60, Color.WHITE);
+        for (int y = 0; y < 60; y++) for (int x = 0; x < 60; x++) {
+            int grey = x < 30 ? 120 : random.nextInt(256);
+            a.setRGB(x, y, new Color(grey, grey, grey).getRGB());
+            boolean same = random.nextBoolean();
+            b.setRGB(x, y, same ? a.getRGB(x, y) : new Color(random.nextInt(256), grey, Math.max(grey - random.nextInt(12), 0)).getRGB());
+        }
+        PerceptualComparer.Thresholds map = PerceptualComparer.INSTANCE.thresholds(a, b);
+        for (int step : new int[] {0, 1, 10, 30, 100, 200, 1000}) {
+            ImageComparer.Difference direct = ImageComparer.perceptual().compare(a, b, step / 1000.0);
+            for (int y = 0; y < 60; y++) for (int x = 0; x < 60; x++) {
+                int rgb = map.image().getRGB(x, y) & 0xFFFFFF;
+                int expected = direct.diffImage().getRGB(x, y);
+                boolean marked = expected == PerceptualComparer.DIFFERENT || expected == PerceptualComparer.ANTIALIASED;
+                assertEquals(marked, rgb >> 8 > step);
+                if (marked) assertEquals(expected == PerceptualComparer.ANTIALIASED, (rgb & 0xFF) == 1);
+            }
+        }
+    }
+
     String report() throws Exception {
         return Files.readString(tmp.resolve("out/report.html"));
     }

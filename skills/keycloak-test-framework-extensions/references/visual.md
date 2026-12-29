@@ -119,6 +119,17 @@ The report is one self-contained page with the images embedded, so `report.html`
 It lists the checks to review, compares them side by side, by swipe, onion skin, blink or diff, and boxes the changed regions (with the default comparer). Press `?` in the page for the keyboard shortcuts.
 The page is in English or Japanese, following the browser language, and has switches for the language and the light or dark theme in its header; failure messages stay in English. To link to one check, append `#<runtime>/<name>`.
 
+### Pixel tolerance
+
+`pixelTolerance` is a fraction of the largest colour distance. Squared distances are compared, so the default `0.1` allows 1 % of the largest squared distance.
+That is lenient for pale colours and thin glyphs. A grey change goes unnoticed up to about 26 of 255 levels at `0.1`, 7 at `0.03` and 2 at `0.01`.
+
+A change that stays entirely below the tolerance **passes** and appears in no report.
+For low-contrast content, set a lower `kctf.visual.pixelTolerance` (or `VisualOptions.pixelTolerance` per call), for example `0.03`, when baselines come from one pinned reference environment where rendering noise is small.
+
+For a failed or re-recorded check, the report has a slider and a number field to preview any other tolerance, stricter or looser (default comparer only).
+The preview does not change the verdict.
+
 ## Settings
 
 | Key | Default | Meaning |
@@ -131,7 +142,7 @@ The page is in English or Japanese, following the browser language, and has swit
 | `kctf.visual.runtime` | detected | Overrides `keycloak-<major>` |
 | `kctf.visual.environment` | unset | Name of the reference environment |
 | `kctf.visual.environment.mismatch` | `auto` | See above |
-| `kctf.visual.pixelTolerance` | `0.1` | Default per-pixel tolerance |
+| `kctf.visual.pixelTolerance` | `0.1` | Default per-pixel tolerance, see [above](#pixel-tolerance) |
 | `kctf.visual.maxDifferentPercent` | `0` | Default share of differing pixels |
 | `kctf.visual.timeout` | `10000` | Screenshot timeout in ms |
 

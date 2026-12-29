@@ -5,6 +5,8 @@ import java.awt.image.BufferedImage;
 /** A Java implementation of the pixelmatch algorithm (YIQ colour distance and anti-aliasing detection). */
 final class PerceptualComparer implements ImageComparer {
     static final PerceptualComparer INSTANCE = new PerceptualComparer();
+    /** The colour that marks a differing pixel in the diff image. */
+    static final int DIFFERENT = 0xFFFF0000;
     /** The largest possible YIQ delta. */
     private static final double MAX_YIQ = 35215;
 
@@ -29,7 +31,7 @@ final class PerceptualComparer implements ImageComparer {
                     if (antialiased(a, x, y, w, h, b) || antialiased(b, x, y, w, h, a)) {
                         out[i] = 0xFFFFFF00;
                     } else {
-                        out[i] = 0xFFFF0000;
+                        out[i] = DIFFERENT;
                         count++;
                     }
                 } else {

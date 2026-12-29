@@ -115,6 +115,8 @@ Updating in another environment (name, OS or architecture) is refused unless `-D
 
 A failed check writes expected, actual and diff images (`<name>.expected.png`, `.actual.png`, `.diff.png`) under `target/visual/<runtime>`, and `target/visual/report.html`. Upload that directory from CI.
 
+The report is one self-contained page with the images embedded, so `report.html` can be shared on its own. It contains the screenshots and failure messages, so share it as you would share those. It lists the checks to review, compares them side by side, by swipe, onion skin, blink or diff, and boxes the changed regions (with the default comparer). Press `?` in the page for the keyboard shortcuts. The page is in English or Japanese, following the browser language, and has switches for the language and the light or dark theme in its header; failure messages stay in English. To link to one check, append `#<runtime>/<name>`.
+
 ## Settings
 
 | Key | Default | Meaning |

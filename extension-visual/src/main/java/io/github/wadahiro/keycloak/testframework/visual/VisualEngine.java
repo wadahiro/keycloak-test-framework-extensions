@@ -61,7 +61,7 @@ final class VisualEngine {
         if (!config.enabled) {
             write(actualArgb, actual);
             LOG.infof("Visual check '%s' captured but not compared (kctf.visual.enabled=false): %s", name, actual);
-            return done(new VisualResult(name, VisualResult.Status.SKIPPED, 0, baseline, actual, null, null, ""));
+            return done(new VisualResult(name, VisualResult.Status.SKIPPED, 0, baseline, actual, null, null, ""), ReportDetail.of(dirName));
         }
 
         BaselineEnvironment recorded = BaselineEnvironment.read(baselineRoot.resolve("environment.properties"));
@@ -83,27 +83,31 @@ final class VisualEngine {
                     LOG.warnf("Visual checks are skipped: baselines in %s were recorded with %s but this run uses %s "
                             + "(set kctf.visual.environment.mismatch=compare to compare anyway).", baselineRoot, recorded.describe(), env.describe());
                 }
-                return done(new VisualResult(name, VisualResult.Status.SKIPPED, 0, baseline, actual, null, null, ""));
+                return done(new VisualResult(name, VisualResult.Status.SKIPPED, 0, baseline, actual, null, null, ""), ReportDetail.of(dirName));
             }
             if (mode == VisualConfig.Mismatch.FAIL) {
                 write(actualArgb, actual);
                 String msg = "Visual check '" + name + "' cannot be compared on " + dirName + ": baselines were recorded with " + recorded.describe()
                         + " but this run uses " + env.describe() + ".\n  actual:   " + actual
                         + "\nRun the visual checks on the reference environment, or set kctf.visual.environment.mismatch=skip (or compare) on this machine.";
-                return done(new VisualResult(name, VisualResult.Status.ENVIRONMENT_MISMATCH, 0, baseline, actual, null, null, msg));
+                return done(new VisualResult(name, VisualResult.Status.ENVIRONMENT_MISMATCH, 0, baseline, actual, null, null, msg),
+                        ReportDetail.single(dirName, actualArgb, recorded.describe(), env.describe()));
             }
         }
 
         if (!Files.isRegularFile(baseline)) {
             if (config.update != VisualConfig.Update.OFF) {
                 writeBaseline(actualArgb, baseline, baselineRoot, env, name);
-                return done(new VisualResult(name, VisualResult.Status.BASELINE_WRITTEN, 0, baseline, null, null, null, ""));
+                write(actualArgb, actual);
+                return done(new VisualResult(name, VisualResult.Status.BASELINE_WRITTEN, 0, baseline, actual, null, null, ""),
+                        ReportDetail.single(dirName, actualArgb, "", ""));
             }
             write(actualArgb, actual);
             String msg = "Visual check '" + name + "' has no baseline on " + dirName + ": " + baseline + " does not exist\n"
                     + "  actual:   " + actual + "\n"
                     + "Review the actual image, then create the baseline on the reference environment with -Dkctf.visual.update=missing and commit it.";
-            return done(new VisualResult(name, VisualResult.Status.MISSING_BASELINE, 0, baseline, actual, null, null, msg));
+            return done(new VisualResult(name, VisualResult.Status.MISSING_BASELINE, 0, baseline, actual, null, null, msg),
+                    ReportDetail.single(dirName, actualArgb, "", ""));
         }
 
         BufferedImage expectedImage = toArgb(read(baseline));
@@ -122,13 +126,16 @@ final class VisualEngine {
         }
 
         if (!sizeDiffers && percent <= maxPercent) {
-            return done(new VisualResult(name, VisualResult.Status.MATCH, percent, baseline, null, null, null, ""));
+            return done(new VisualResult(name, VisualResult.Status.MATCH, percent, baseline, null, null, null, ""), ReportDetail.of(dirName));
         }
+        DiffRegions.Regions regions = comparer == PerceptualComparer.INSTANCE ? DiffRegions.find(diffImage) : DiffRegions.Regions.NONE;
+        ReportDetail detail = new ReportDetail(dirName, ReportDetail.Size.of(expectedImage), ReportDetail.Size.of(actualArgb), regions,
+                maxPercent, tolerance, comparer.name(), mismatch ? recorded.describe() : "", mismatch ? env.describe() : "");
         if (config.update == VisualConfig.Update.ALL) {
             write(expectedImage, expected);
             write(actualArgb, actual);
             writeBaseline(actualArgb, baseline, baselineRoot, env, name);
-            return done(new VisualResult(name, VisualResult.Status.BASELINE_WRITTEN, percent, baseline, actual, expected, null, ""));
+            return done(new VisualResult(name, VisualResult.Status.BASELINE_WRITTEN, percent, baseline, actual, expected, null, ""), detail);
         }
 
         write(actualArgb, actual);
@@ -154,11 +161,11 @@ final class VisualEngine {
         }
         msg.append("\nIf the change is intended, rerun on the reference environment with -Dkctf.visual.update=true and commit the baseline.");
         return done(new VisualResult(name, sizeDiffers ? VisualResult.Status.SIZE_MISMATCH : VisualResult.Status.MISMATCH,
-                percent, baseline, actual, expected, diff, msg.toString()));
+                percent, baseline, actual, expected, diff, msg.toString()), detail);
     }
 
-    private VisualResult done(VisualResult result) {
-        VisualReport.add(result, config.outputDir);
+    private VisualResult done(VisualResult result, ReportDetail detail) {
+        VisualReport.add(result, detail, config.outputDir);
         return result;
     }
 

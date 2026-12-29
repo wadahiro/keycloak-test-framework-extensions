@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Visual report</title>
+<style>
+/*{{css}}*/
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Visual report</h1>
+  <div id="chips" role="group" aria-label="Filter by status"></div>
+  <span id="totals"></span>
+  <div id="tools">
+    <select id="language">
+      <option value="en" lang="en">English</option>
+      <option value="ja" lang="ja">日本語</option>
+    </select>
+    <button type="button" id="theme" class="icon"></button>
+    <button type="button" id="help-button" class="icon" aria-expanded="false">?</button>
+  </div>
+</header>
+<div id="help" hidden></div>
+<main>
+  <nav id="list" aria-label="Checks"></nav>
+  <section id="detail"></section>
+</main>
+<script type="application/json" id="data">{{data}}</script>
+<script>
+/*{{js}}*/
+</script>
+</body>
+</html>

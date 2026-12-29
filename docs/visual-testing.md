@@ -25,6 +25,8 @@ Baselines are never created silently: they are created or changed with `kctf.vis
 
 A failed check writes its images and an HTML report under `target/visual`; upload that directory from CI. The `AssertionError` lists the expected, actual and diff files, the baseline path, the capture size and the browser, and the update command. In the diff, differing pixels are red and forgiven anti-aliasing is yellow.
 
+The report lists the checks to review, groups them by runtime failures first; within one status, variants such as `ja/login` and `dark/login` are next to each other. Each one can be compared side by side, by swipe, onion skin, blink or diff; boxes mark the changed regions, `J` and `K` jump between them, and a size change is stated with both sizes.
+
 ## Reference environment
 
 Pixel comparison is only reliable where the rendering is identical, and font rendering differs between operating systems, and between Linux images, even for the same browser build. Choose **one** reference environment and record and compare baselines only there. Everything else is a non-reference machine.
@@ -37,7 +39,7 @@ Pixel comparison is only reliable where the rendering is identical, and font ren
 
 ### When the environment differs
 
-A run on another environment than the recorded one fails on CI and skips locally by default ([modes](../skills/keycloak-test-framework-extensions/references/visual.md#baselines)). It fails on CI because a Playwright upgrade would otherwise turn the build green with every check skipped. Self-hosted CI without a `CI` variable should set `kctf.visual.environment.mismatch=fail` explicitly. The report counts skipped checks.
+A run on another environment than the recorded one fails on CI and skips locally by default ([modes](../skills/keycloak-test-framework-extensions/references/visual.md#baselines)). It fails on CI because a Playwright upgrade would otherwise turn the build green with every check skipped. Self-hosted CI without a `CI` variable should set `kctf.visual.environment.mismatch=fail` explicitly. The report counts skipped checks when another check of the run needs review.
 
 Updating is guarded too, so that baselines are not silently replaced with renderings from another machine. A browser-version change alone is allowed with `update=true`, which is the Playwright-upgrade path; the run warns that every baseline in the directory should be re-recorded together.
 

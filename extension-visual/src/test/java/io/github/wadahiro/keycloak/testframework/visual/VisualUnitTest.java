@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -203,5 +204,66 @@ class VisualUnitTest {
         ENV.write(file);
         assertEquals(modified, Files.getLastModifiedTime(file).toMillis());
         assertEquals(ENV, BaselineEnvironment.read(file));
+    }
+
+    String report() throws Exception {
+        return Files.readString(tmp.resolve("out/report.html"));
+    }
+
+    @Test
+    void changedPixelsAreGroupedIntoRegions() {
+        BufferedImage a = solid(200, 200, Color.WHITE), b = solid(200, 200, Color.WHITE);
+        Graphics2D g = b.createGraphics();
+        g.setColor(Color.BLACK);
+        g.fillRect(10, 10, 40, 20);
+        g.fillRect(54, 10, 10, 20); // close enough to belong to the first change
+        g.fillRect(150, 150, 6, 6);
+        g.dispose();
+        DiffRegions.Regions r = DiffRegions.find(ImageComparer.perceptual().compare(a, b, 0.1).diffImage());
+        assertEquals(2, r.total());
+        assertEquals(new DiffRegions.Box(6, 6, 62, 28, 1000), r.boxes().get(0));
+        assertEquals(new DiffRegions.Box(146, 146, 14, 14, 36), r.boxes().get(1));
+    }
+
+    @Test
+    void onlyTheLargestRegionsAreKept() {
+        BufferedImage diff = solid(800, 800, Color.WHITE);
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 6; x++) diff.setRGB(x * 100, y * 100, Color.RED.getRGB());
+        DiffRegions.Regions r = DiffRegions.find(diff);
+        assertEquals(30, r.total());
+        assertEquals(DiffRegions.LIMIT, r.boxes().size());
+    }
+
+    @Test
+    void reportListsFailuresAndForgetsThemWhenTheyPass() throws Exception {
+        VisualEngine engine = engine(VisualConfig.Update.OFF, true, 0);
+        engine(VisualConfig.Update.MISSING, true, 0).compare("p/r", white(), VisualOptions.defaults(), ENV, "");
+        engine.compare("p/r", solid(10, 10, Color.BLACK), VisualOptions.defaults(), ENV, "");
+        assertTrue(report().contains("\"name\":\"p/r\",\"status\":\"MISMATCH\""));
+        engine.compare("p/r", white(), VisualOptions.defaults(), ENV, "");
+        assertTrue(report().contains("\"items\":[]"));
+    }
+
+    @Test
+    void newBaselineIsShownInTheReport() throws Exception {
+        VisualResult r = engine(VisualConfig.Update.MISSING, true, 0).compare("n", white(), VisualOptions.defaults(), ENV, "");
+        assertTrue(Files.exists(r.actual()));
+        // the image itself is in the page, so the file can be shared on its own
+        assertTrue(report().contains("data:image/png;base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(r.actual()))));
+    }
+
+    @Test
+    void reportTextCannotCloseTheScriptElement() throws Exception {
+        engine(VisualConfig.Update.OFF, true, 0).compare("m", white(), VisualOptions.defaults(), ENV, "");
+        assertEquals("\"\\u003c/script>\\u000a\\\"\"", VisualReport.json("</script>\n\""));
+        assertEquals(2, report().split("</script>", -1).length - 1);
+    }
+
+    @Test
+    void whiteExtraHeightIsStillASizeChange() throws Exception {
+        engine(VisualConfig.Update.MISSING, true, 0).compare("h", white(), VisualOptions.defaults(), ENV, "");
+        engine(VisualConfig.Update.OFF, true, 0).compare("h", solid(10, 14, Color.WHITE), VisualOptions.defaults(), ENV, "");
+        assertTrue(report().contains("\"status\":\"SIZE_MISMATCH\""));
+        assertTrue(report().contains("\"h\":14") && report().contains("\"h\":10"));
     }
 }

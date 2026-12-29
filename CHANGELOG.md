@@ -1,3 +1,9 @@
+## [0.14.0](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.13.2...v0.14.0) (2026-12-29)
+
+### Features
+
+* make the visual report easier to review and share ([a08c05a](https://github.com/wadahiro/keycloak-test-framework-extensions/commit/a08c05a67895f6644e1529d561052e43e296824a))
+
 ## [0.13.2](https://github.com/wadahiro/keycloak-test-framework-extensions/compare/v0.13.1...v0.13.2) (2026-12-29)
 
 ### Bug Fixes
